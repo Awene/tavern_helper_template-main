@@ -743,7 +743,10 @@ async function getCharacterRule(): Promise<string> {
   if (!rule?.content?.trim()) {
     throw new Error('当前绑定世界书中没有启用的《角色生成规则》条目，无法进行人物细化。');
   }
-  return rule.content;
+  // 外部自定义条目仍随酒馆请求处理；只在这里执行本卡自带的模板。
+  return rule.content.trim().replace(/\r\n/g, '\n') === refinementCharacterRules.trim().replace(/\r\n/g, '\n')
+    ? renderNpcRules(refinementCharacterRules)
+    : rule.content;
 }
 
 function refinementFormatSample(): string {
@@ -752,7 +755,22 @@ function refinementFormatSample(): string {
   return start >= 0 ? mvuUpdateRules.slice(start, end >= 0 ? end : undefined) : mvuUpdateRules;
 }
 
-function refinementReferences(): string {
+// 此处调用独立于聊天生成；内置规则以待细化人物的变量渲染。
+async function renderNpcRules(source: string): Promise<string> {
+  const plugin = (window.parent as Window & {
+    EjsTemplate?: { evalTemplate: (text: string, context: Record<string, unknown>) => Promise<string> };
+  }).EjsTemplate;
+  if (!plugin) throw new Error('请启用提示词模板插件后再生成人物。');
+  const stat = { ...npc.value, 地点: store.data.地点, 时间: store.data.时间 };
+  const chatVars = getVariables({ type: 'chat' });
+  return plugin.evalTemplate(source, {
+    getMessageVar: (key: string, options: { defaults?: unknown } = {}) => _.get({ stat_data: stat }, key, options.defaults),
+    getLocalVar: (key: string) => chatVars[key],
+    getChatMessages: () => [],
+  });
+}
+
+async function refinementReferences(): Promise<string> {
   const entries = [
     ['非战斗判定规则', nonCombatRules],
     ['核心系数总表', coreCoefficientTable],
@@ -776,7 +794,14 @@ function refinementReferences(): string {
     ['世界设定-物品功法', worldItems],
     ['世界设定-修为境界', worldRealms],
   ] as const;
-  return `${entries.map(([name, content]) => `<${name}>\n${content}\n</${name}>`).join('\n\n')}\n\n<MVU变量格式样例>\n${refinementFormatSample()}\n</MVU变量格式样例>`;
+  const source = entries.map(([name, content]) => `<${name}>
+${content}
+</${name}>`).join('\n\n');
+  return renderNpcRules(`${source}
+
+<MVU变量格式样例>
+${refinementFormatSample()}
+</MVU变量格式样例>`);
 }
 
 function basePrompts(systemPrompt: string) {
@@ -882,7 +907,7 @@ function parseGeneratedJson(result: string): Record<string, any> {
 
 function refinementCharacterInput() {
   if (!npc.value) throw new Error(`未找到「${characterName.value}」的人物变量。`);
-  const selected = _.pick(_.cloneDeep(npc.value), REFINEMENT_NPC_FIELDS);
+  const selected = _.pick(_.cloneDeep(npc.value), ['身份', ...REFINEMENT_NPC_FIELDS]);
   return JSON.stringify({ 名称: characterName.value, 境界: selected.修炼进度?.境界, ...selected }, null, 2);
 }
 
@@ -950,7 +975,7 @@ async function refineCharacter() {
     task = beginCharacterGeneration();
     const current = _.cloneDeep(npc.value);
     if (!current) throw new Error(`未找到「${characterName.value}」的人物变量。`);
-    const systemPrompt = `你是修仙人物变量细化器。遵循下方列出的规则条目与变量格式样例。\n\n${refinementReferences()}\n\n任务：细化用户给出的一个 NPC 变量。只返回 JSON 对象中的 npc；不得输出推理、Markdown、EJS、剧情正文或代码。\n\n允许读取和更新的字段仅限：名称、寿元、体质、灵根、修炼进度（其中包含境界）、物品、功法、装备、傀儡、灵兽、资源池、技艺、性格、外貌、着装。名称只用于识别人物；境界只能写入修炼进度.境界，不能另建境界字段。\n\n硬性要求：\n1. 不得返回或改动其他字段。\n2. 物品、功法、装备、傀儡、灵兽必须是以名称为键的对象，不能是数组；根据规则补足合理的新条目。\n3. 输入中已有的物品、功法、装备、傀儡、灵兽必须完整保留：不得删除、改名、改数量或改字段。仅可新增不重名的条目。\n4. 输出严格遵循上方 MVU 变量格式样例；资源池不得超过上限，物品数量为合理非负数。\n5. 输出前必须自行验算所有数值：境界与进度上限、资源池当前值与上限、寿元、技艺数值、物品数量及新增条目数量均须符合所给规则与系数表；发现不一致时修正后再输出。\n6. 必须核验体质.效果：它必须是以效果名为键、数值化加成为值的对象，且至少有一条合规效果。每个值只能是明确的数值修正词条，如 "+25%"、"-10%"、"+3"、"+500 年"；禁止“恢复更快”“体魄强健”等无量化的自然语言描述。若效果缺失、为空、不是对象、含任一不合规值，或与体质不相称，则结合体质名称、三维、灵根及规则中的既有词条，为该体质确定并输出合规效果；不得重复悟性、根骨、气感本身已经表达的加成，也不得凭空编造规则外的机制。\n7. 只输出一个可被 JSON.parse 直接解析的对象，形如 {"npc":{"寿元":{...},"修炼进度":{"境界":"..."},...}}，禁止代码块。`;
+    const systemPrompt = `你是修仙人物变量细化器。遵循下方列出的规则条目与变量格式样例。\n\n${await refinementReferences()}\n\n任务：细化用户给出的一个 NPC 变量。只返回 JSON 对象中的 npc；不得输出推理、Markdown、EJS、剧情正文或代码。\n\n允许读取和更新的字段仅限：名称、寿元、体质、灵根、修炼进度（其中包含境界）、物品、功法、装备、傀儡、灵兽、资源池、技艺、性格、外貌、着装。名称只用于识别人物；境界只能写入修炼进度.境界，不能另建境界字段。\n\n硬性要求：\n1. 不得返回或改动其他字段。\n2. 物品、功法、装备、傀儡、灵兽必须是以名称为键的对象，不能是数组；根据规则补足合理的新条目。\n3. 输入中已有的物品、功法、装备、傀儡、灵兽必须完整保留：不得删除、改名、改数量或改字段。仅可新增不重名的条目。\n4. 输出严格遵循上方 MVU 变量格式样例；资源池不得超过上限，物品数量为合理非负数。\n5. 输出前必须自行验算所有数值：境界与进度上限、资源池当前值与上限、寿元、技艺数值、物品数量及新增条目数量均须符合所给规则与系数表；发现不一致时修正后再输出。\n6. 必须核验体质.效果：它必须是以效果名为键、数值化加成为值的对象，且至少有一条合规效果。每个值只能是明确的数值修正词条，如 "+25%"、"-10%"、"+3"、"+500 年"；禁止“恢复更快”“体魄强健”等无量化的自然语言描述。若效果缺失、为空、不是对象、含任一不合规值，或与体质不相称，则结合体质名称、三维、灵根及规则中的既有词条，为该体质确定并输出合规效果；不得重复悟性、根骨、气感本身已经表达的加成，也不得凭空编造规则外的机制。\n7. 只输出一个可被 JSON.parse 直接解析的对象，形如 {"npc":{"寿元":{...},"修炼进度":{"境界":"..."},...}}，禁止代码块。`;
     const connectionKey = await refinementConnectionKey();
     const userInput = `请细化以下人物变量：\n${refinementCharacterInput()}`;
     let storage: Storage | undefined;
