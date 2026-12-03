@@ -1,8 +1,20 @@
 export type PlotContext = Readonly<{ data: any }>;
 export type PlotCondition = (ctx: PlotContext) => boolean;
 export type PlotChapter = { name: string; condition: string; gate: PlotCondition };
-export type PlotDefinition = { name: string; entry: string; order: number; region: PlotCondition; authorized?: PlotCondition; chapters: PlotChapter[]; completedAliases?: string[] };
+export type PlotDefinition = {
+ name: string;
+ entry: string;
+ order: number;
+ world?: string;
+ regionName?: string;
+ region: PlotCondition;
+ authorized?: PlotCondition;
+ chapters: PlotChapter[];
+ completedAliases?: string[];
+};
 export type DailyDefinition = { name: string; entry: string };
+export const world = ({ data }: PlotContext) => String(data.地点?.世界 || '凡界').trim();
+export const regionOf = ({ data }: PlotContext) => String(data.地点?.地域 || '').trim();
 export const realm = ({ data }: PlotContext) => String(data.修炼进度?.境界 || '').replace('练气', '炼气');
 export const rank = (ctx: PlotContext) => Math.max(0, ['凡人','炼气','筑基','金丹','元婴','化神','返虚','合体','大乘','渡劫'].findIndex(n => realm(ctx).includes(n)));
 export const place = ({ data }: PlotContext) => String(data.地点?.具体地点 || '');
@@ -19,18 +31,24 @@ export function dispatchPlots(data: any, _action: string, plots: readonly PlotDe
  for (const def of plots) {
   if (issues.some(x => x.includes('[' + def.name + ']'))) continue;
   try {
+   // 第一层：强制按「界（世界）」硬隔离，跨界后彻底静默，杜绝同名地点串台。
+   if (def.world && world(ctx) !== def.world) continue;
    if (event.已完成事件?.includes(def.name) || def.completedAliases?.some(n => event.已完成事件?.includes(n))) continue;
    if (def.authorized && !def.authorized(ctx)) continue;
    const task = tasks[def.name];
-   if (!task && !def.region(ctx)) continue;
    if (task && task.类别 !== '剧情') continue;
    const index = task ? def.chapters.findIndex(c => c.name === task.阶段) : -1;
    if (task && index < 0) { diagnostics.push('未知幕次：[' + def.name + ']/' + task.阶段); continue; }
    const active = task?.本幕进行中 === true;
+   // 第二层：按「域（地域）」硬隔离（正在进行中的活动幕豁免，未开启或幕间等待严格校验地域）。
+   if (!active && def.regionName && !regionOf(ctx).includes(def.regionName)) continue;
+   if (!task && !def.region(ctx)) continue;
    const chapter = def.chapters[active ? index : index + 1];
    if (!chapter) continue;
    // Existing active interaction is not blocked by the NEXT chapter's hard gate.
    const eligible = active || chapter.gate(ctx);
+   // 第三层：未达标剧情静默零注入，不向 AI 暴露等待条件以节省上下文开销。
+   if (!eligible) continue;
    result.push({ title: def.name, phase: chapter.name, active, eligible, condition: chapter.condition, order: def.order });
   } catch (error) { diagnostics.push('条件异常：[' + def.name + '] ' + String(error)); }
  }

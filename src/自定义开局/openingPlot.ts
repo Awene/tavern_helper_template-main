@@ -2,7 +2,7 @@
 export function openingPlot(storyId: string | null) {
   if (storyId !== 'story-wudu-init') return undefined;
   return {
-    name: '万毒祖窟·噬心蛊鸣',
+    name: '万毒祖窟噬心蛊鸣',
     task: {
       类别: '剧情', 状态: '进行中', 难度: '炼气', 阶段: '第一幕', 本幕进行中: true, 分支: '', 幕次: '第一幕',
       局势: '吞下无名怪果后苏醒，识海浮现《噬心蛊经》，传来祖窟呼唤。',

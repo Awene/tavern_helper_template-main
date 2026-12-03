@@ -73,4 +73,18 @@ for (const rootKey of ['物品','功法']) {
 }
 context.guardVariables={stat_data:{物品:{}}};context.guardCommand={type:'set',args:['/物品',{}]};
 check(vm.runInContext('preservePlotRecords(guardCommand,guardVariables)',context)===true,'empty initial container allowed');
+// Automatic mode must recover an existing chapter, not only a newly opened one.
+d=base();d.历练.梦茧={类别:'剧情',阶段:'第一幕',本幕进行中:true};old=structuredClone(d);
+got=sync({stat_data:d},{stat_data:old});check(got.事件.标题==='梦茧'&&got.事件.开启,'automatic mode resumes existing active chapter without a new transition');
+// Intermission and final archive both release focus without erasing unrelated progress.
+d=base();Object.assign(d.事件,{聚焦模式:'手动',标题:'梦茧',阶段:'第五幕',开启:true});d.历练.梦茧={类别:'剧情',阶段:'第五幕',本幕进行中:true};old=structuredClone(d);
+delete d.历练.梦茧;d.事件.已完成事件=['梦茧'];got=sync({stat_data:d},{stat_data:old});check(got.事件.聚焦模式==='自动'&&!got.事件.标题&&!got.事件.开启&&got.事件.已完成事件.includes('梦茧'),'final archive returns to idle freedom');
+d=base();old=structuredClone(d);got=sync({stat_data:d},{stat_data:old});check(!got.事件.标题&&!got.事件.开启,'no active plot stays free');
+// Pausing the long plots must not roll back the independent daily collection.
+d=base();d.事件.聚焦模式='暂停';d.事件.已完成事件=['梦茧','此前日常'];d.历练[plots[2].name]={类别:'剧情',阶段:'第一幕',本幕进行中:true,进展:'保留'};old=structuredClone(d);
+delete d.历练[plots[2].name];d.事件.已完成事件=['五毒教·入宗介绍',plots[2].name];d.事件.进度={五毒教日常:{}};
+got=sync({stat_data:d},{stat_data:old});check(got.事件.聚焦模式==='暂停'&&!got.事件.标题,'daily settlement does not release pause');
+check(got.历练[plots[2].name].进展==='保留'&&!got.事件.已完成事件.includes(plots[2].name),'pause blocks long plot completion');
+check(got.事件.已完成事件.includes('五毒教·入宗介绍')&&got.事件.已完成事件.includes('此前日常')&&got.事件.已完成事件.includes('梦茧'),'daily settlement and old history persist during pause');
+for(const b of books){check(b.includes('共同门限是事件.聚焦模式不为“暂停”'),'long plot explicitly documents shared pause gate');check(b.includes('硬资格与叙事条件全部满足就开启'),'full trigger conditions mandate opening');}
 console.log('PASS '+checks+' chapter eligibility, EJS, schema, focus and pause checks. These do not validate AI narrative decisions.');

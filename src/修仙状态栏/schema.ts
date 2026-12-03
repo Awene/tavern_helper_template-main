@@ -784,6 +784,7 @@ const TaskSchema = z.object({
   本幕进行中: z.preprocess(v => v === true || v === 1 || v === 'true' || v === '是', z.boolean()).prefault(false),
   分支: looseString('').prefault(''),
   推进线索: looseString('').optional(),
+  当前节点: looseString('').optional(),
   // 剧情标识与里程碑
   类别: looseString('').prefault(''),
   幕次: looseString('').prefault(''),
@@ -889,20 +890,6 @@ export const CultivationStatusSchema = z.preprocess(normalizeCalendarState, z.ob
   事件: EventSchema,
   地点: LocationSchema,
   时间: TimeSchema,
-  事件: z
-    .object({
-      开启: z
-        .preprocess(
-          value => (typeof value === 'string' ? /^(true|1|是|开启)$/i.test(value.trim()) : Boolean(value)),
-          z.boolean(),
-        )
-        .prefault(false),
-      标题: z.string().prefault(''),
-      阶段: z.string().prefault(''),
-      已完成事件: z.preprocess(normalizeStringArray, z.array(z.string())).prefault([]),
-      进度: z.record(z.string(), z.unknown()).optional(),
-    })
-    .prefault({}),
   状态效果: z.record(z.string(), StatusEffectSchema).prefault({}),
 
   // —— 原 修炼功法.功法 ——
