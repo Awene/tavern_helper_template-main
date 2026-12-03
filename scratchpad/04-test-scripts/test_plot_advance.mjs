@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url), ts = require('typescript');
+const path = 'src/修仙状态栏/plotNodes.ts';
+const js = ts.transpileModule(fs.readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const module = { exports: {} };
+vm.runInNewContext('(function(require,module,exports){' + js + '\n})', {})(id => {
+  assert(id.endsWith('?raw'));
+  return { default: fs.readFileSync(new URL(id.replace('?raw', ''), new URL('../../src/修仙状态栏/plotNodes.ts', import.meta.url)), 'utf8') };
+}, module, module.exports);
+const { ancestorNodes: nodes, ancestorName: name, nextPlotNodes: next, advancePlotNode: advance } = module.exports;
+assert.equal(nodes.length, 12);
+assert.equal(nodes[0].phase, '第一幕');
+assert.equal(nodes.at(-1).phase, '第五幕');
+assert.deepEqual(Array.from(next('WDZK-05'), n => n.id), ['WDZK-06', 'WDZK-07']);
+assert.deepEqual(Array.from(next('WDZK-06'), n => n.id), ['WDZK-08']);
+assert.equal(next('WDZK-07').length, 0);
+assert.equal(next('WDZK-12').length, 0);
+function data(id = 'WDZK-01') {
+  return { 历练: { [name]: { 类别: '剧情', 阶段: nodes.find(n => n.id === id).phase, 当前节点: id, 奖励: '尚未领取', 分支: '', 本幕进行中: true } }, 事件: { 已完成事件: [] }, 修炼进度: { 境界: '炼气初期' }, 物品: { 司南: 1 } };
+}
+let d = data();
+advance(d, name, 'WDZK-01', 'WDZK-02');
+assert.equal(d.历练[name].当前节点, 'WDZK-02');
+assert.equal(d.历练[name].阶段, '第一幕');
+assert.equal(d.历练[name].奖励, '尚未领取');
+assert.equal(d.物品.司南, 1);
+assert.throws(() => advance(d, name, 'WDZK-01', 'WDZK-02'));
+advance(d, name, 'WDZK-02', 'WDZK-03');
+assert.equal(d.历练[name].阶段, '第二幕');
+assert.equal(d.修炼进度.境界, '炼气初期');
+assert.equal(d.事件.开启, true);
+d = data('WDZK-05'); advance(d, name, 'WDZK-05', 'WDZK-07');
+assert.equal(d.历练[name].分支, '');
+assert.equal(d.事件.已完成事件.length, 0);
+d = data(); d.事件.已完成事件.push(name);
+assert.throws(() => advance(d, name, 'WDZK-01', 'WDZK-02'));
+d = data(); delete d.历练[name].当前节点;
+advance(d, name, 'WDZK-02', 'WDZK-03');
+assert.equal(d.历练[name].当前节点, 'WDZK-03');
+console.log('Node graph, same/cross chapter, explicit branch, legacy position, stale/repeated advance and no reward/state fabrication checks passed.');
