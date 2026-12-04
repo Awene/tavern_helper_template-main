@@ -308,6 +308,7 @@ export type SmallRealm = '初期' | '中期' | '后期';
 
 /** 故事可选条件：未满足则禁选 */
 export interface StoryConstraints {
+  地球设定?: EarthMode;
   /** 预设剧本适用的世界。 */
   世界?: string[];
   /** 必须为这些叶节点 id 之一（出生地） */
@@ -407,7 +408,10 @@ export type { ApiMode } from '../shared/apiMode';
 import type { ApiMode } from '../shared/apiMode';
 
 // =============== 玩家选择快照 ===============
+export type EarthMode = '灵气复苏地球' | '传统地球';
+
 export interface Selection {
+  地球设定: EarthMode;
   difficultyId: string | null;
   /** 玩家初始主种族；写入 stat_data.种族。 */
   种族: RaceName;

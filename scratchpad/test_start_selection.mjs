@@ -153,4 +153,4 @@ check(exporter.generateAIPrompt(store.selection).includes('冥族（幽魂）'),
 const rejected = await exporter.commitJourney({ ...store.selection, 种族: '人族' });
 check(!rejected.ok && rejected.reason.includes('冥界'), 'invalid commit rejected before external calls');
 console.log(`${checks} custom-start selection checks passed.`);
-export { load, config, store, exporter, check };
+export { load, config, store, exporter, check, context };

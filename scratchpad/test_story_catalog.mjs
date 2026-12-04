@@ -8,7 +8,7 @@ const check = (v, msg) => {
 };
 const general = ['story-zayou', 'story-yinyu', 'story-fuchou', 'story-dadao', 'story-fan-zhigen', 'story-fan-renjian', 'story-wanderer-auction'];
 const removed = ['story-tianxuan-zayou', 'story-lingfeng-yueye', 'story-liuli-baicao', 'story-nanjiang-fox'];
-check(config.stories.length === 25, '25 stories including sect succession opening');
+check(config.stories.length === 27, '27 openings including the two traditional Earth stories');
 for (const id of general.filter(id => id !== 'story-wanderer-auction')) {
   const story = config.findStory(id);
   check(story.body.length >= (id === 'story-zayou' ? 200 : 300) && story.constraints.必须人形, id + ' concrete scene and matching shape constraint');
@@ -20,6 +20,7 @@ for (const story of config.stories) {
   check(story.constraints.世界?.length > 0, story.id + ' explicit worlds');
   const c = story.constraints || {};
   store.resetAll();
+  if (c.地球设定) store.selection.地球设定 = c.地球设定;
   store.setRace(c.种族?.[0] || '人族');
   const loc =
     c.locationIds?.[0] ||

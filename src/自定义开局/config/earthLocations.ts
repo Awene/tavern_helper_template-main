@@ -1,4 +1,10 @@
-import type { LocationNode } from '../types';
+import type { EarthMode, LocationNode } from '../types';
+
+export const earthModes: readonly EarthMode[] = ['灵气复苏地球', '传统地球'];
+
+export function normalizeEarthMode(value: unknown): EarthMode {
+  return value === '传统地球' || value === '无灵气' ? '传统地球' : '灵气复苏地球';
+}
 
 /** 国家选择与世界书地区、城市分别存储。 */
 export const earthRegions: LocationNode[] = [

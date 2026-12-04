@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { cultivationDate } from '../../util/cultivation-calendar.js';
 import { computed, ref, watch } from 'vue';
 import { reconcileSelection } from './selectionRules';
-import { normalizeNationality } from './config/earthLocations';
+import { normalizeEarthMode, normalizeNationality } from './config/earthLocations';
 import {
   PHYSIQUE_TIER_S,
   canMutate,
@@ -40,6 +40,7 @@ const PRESETS_KEY = 'xs-presets-v1';
 
 const emptySelection = (): Selection => ({
   difficultyId: null,
+  地球设定: '灵气复苏地球',
   种族: '人族',
   种族细分: '',
   种族可化形: true,
@@ -86,6 +87,7 @@ const normalizeSelection = (raw: any): Selection => {
   return {
     ...base,
     ...raw,
+    地球设定: normalizeEarthMode(raw.地球设定),
     种族: normalizeRaceName(raw.种族),
     种族细分: typeof raw.种族细分 === 'string' ? raw.种族细分.slice(0, 30) : '',
     种族可化形: typeof raw.种族可化形 === 'boolean' ? raw.种族可化形 : true,

@@ -4,6 +4,20 @@
     <p class="xs-step-subtitle">道始于地。出身决定起步的人脉与性格底色，本身不耗费开局点数。</p>
 
     <div class="xs-loc-tree">
+      <div class="xs-loc-row" role="group" aria-label="地球设定">
+        <span class="xs-loc-row-label">地球设定</span>
+        <button
+          v-for="mode in earthModes"
+          :key="mode"
+          type="button"
+          class="xs-loc-chip"
+          :class="{ active: store.selection.地球设定 === mode }"
+          :aria-pressed="store.selection.地球设定 === mode"
+          @click="store.selection.地球设定 = mode"
+        >{{ mode }}</button>
+        <span class="xs-loc-row-hint">{{ store.selection.地球设定 === '传统地球' ? '世人尚不知灵气。' : '修行已融入现代社会。' }}从其他世界前往地球时也沿用此设定。</span>
+      </div>
+
       <!-- 世界 -->
       <div class="xs-loc-row xs-loc-row-world">
         <span class="xs-loc-row-label">世界</span>
@@ -39,7 +53,7 @@
       <!-- 生态卡 -->
       <div v-if="currentRegion" class="xs-loc-leaf-grid">
         <button
-          v-for="eco in currentRegion.children"
+          v-for="eco in visibleLocations"
           :key="eco.id"
           type="button"
           class="xs-loc-leaf-card"
@@ -49,7 +63,7 @@
           <div class="xs-loc-leaf-head">
             <span class="xs-loc-leaf-name">{{ eco.name }}</span>
           </div>
-          <p v-if="eco.description" class="xs-loc-leaf-desc">{{ eco.description }}</p>
+          <p v-if="eco.desc || worldName === '地球'" class="xs-loc-leaf-desc">{{ eco.desc || eco.生态 }}</p>
 
           <div v-if="eco.kingdoms && eco.kingdoms.length" class="xs-eco-section">
             <span class="xs-eco-label">凡国</span>
@@ -178,7 +192,7 @@ import {
   sectsByRegion,
 } from '../config';
 import { useStartStore } from '../store';
-import { earthCountries } from '../config/earthLocations';
+import { earthCountries, earthModes } from '../config/earthLocations';
 import { earthNationality } from '../identity';
 
 const store = useStartStore();
@@ -193,7 +207,8 @@ const currentWorld = computed(() => LOCATION_WORLDS.find(w => w.name === worldNa
 
 const currentRegion = computed(() => findRegionById(regionId.value));
 
-const selectedLocation = computed(() => findLocation(store.selection.locationId));
+const visibleLocations = computed(() => (currentRegion.value?.children ?? []).map(node => findLocation(node.id, store.selection.地球设定)!));
+const selectedLocation = computed(() => findLocation(store.selection.locationId, store.selection.地球设定));
 
 // —— 门派归属：地域 → 二级宗门（可选全域门派，不限出生地）——
 const baseMenpai = [

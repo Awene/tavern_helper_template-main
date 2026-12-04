@@ -1,16 +1,22 @@
 import { cultivationDate, cultivationYear } from '../../../util/cultivation-calendar.js';
 import type { CustomStory, Selection, StoryConstraints, StoryKind, StoryOption, StorySettings } from '../types';
 import { findLocation, findLocationPath, findRegionById, isLocationAvailable, isSectAvailable } from './locations';
+import { normalizeEarthMode } from './earthLocations';
 import { findRace } from './races';
 import { rootTierLabel } from './roots';
 
 // ============ 故事数据 ============
+const traditionalEarthStart: StoryConstraints = {
+  世界: ['地球'], 地球设定: '传统地球', 种族: ['人族'],
+  灵根五行任意: ['金', '木', '水', '火', '土', '阴', '阳', '混沌'], 灵根禁止: ['无'],
+};
+
 export const stories: StoryOption[] = [
   {
     id: 'story-earth-city', name: '灵潮街巷', subtitle: '熟悉城市里的新日常',
     desc: '灵气复苏逐渐融入城市日常。你生活在熟悉的街区，在工作、人情往来与新出现的修行机遇之间，寻找自己的生活方向。',
     cost: 0, glyph: '城', 类型: '通用', tags: ['地球', '都市', '凡人'],
-    constraints: { 世界: ["地球"], 必须人形: true },
+    constraints: { 世界: ["地球"], 地球设定: '灵气复苏地球', 必须人形: true },
     settings: {
       世界: '地球', 时间: { 年: 7026, 月: 1, 日: 1, 时辰: '辰时' },
       宗门: '无', 初始境界: { 大境界: '凡人', 小境界: '' },
@@ -26,7 +32,7 @@ export const stories: StoryOption[] = [
     subtitle: '检测灵根，入学报到',
     desc: '在原学校检测出灵根后，你转入当地修行学府。从报到、入住到结识同学、参加课程，一段兼有现代校园与修行体验的求学生活就此开始。',
     cost: 0, glyph: '学', 类型: '通用', tags: ['地球', '校园', '凡人'],
-    constraints: { 世界: ["地球"],
+    constraints: { 世界: ["地球"], 地球设定: '灵气复苏地球',
       种族: ['人族'],
       灵根五行任意: ['金', '木', '水', '火', '土', '阴', '阳', '混沌'],
       灵根禁止: ['无'],
@@ -41,6 +47,36 @@ export const stories: StoryOption[] = [
       '开学第一天，你带着行李和入学材料走进校门。报到处有人核对资料，也有新生在看校园指引、寻找宿舍。领取证件、安顿住处、熟悉教学区，这些寻常的入学琐事，让即将开始的新生活渐渐有了实感。\n' +
       '这里既有经典研读、基础调息与术法课程，也有现代科学、工程和日常文化教育。修行导师与凡人专业教师各授所长，同学们带着不同的家庭经历与学习习惯来到一起，往后会共享课堂、食堂、实训与课余时光。\n' +
       '你尚未学会引气入体，一切才刚开始。眼下可以先办完报到，去看看住处，或与身旁同样初来乍到的新生聊上几句。修行的进展、同伴间的关系，以及你在这所学府里找到的方向，都将从这些日常相处中逐渐成形。',
+  },
+  {
+    id: 'story-earth-midnight-video', name: '夜半推送', subtitle: '手机里的一堂冥想课',
+    desc: '加班回家，你躺在床上刷到一段冥想教程。跟着试了一遍，竟真有了一丝气感。',
+    cost: 0, glyph: '夜', 类型: '通用', tags: ['都市', '职场', '初识气感'],
+    constraints: traditionalEarthStart,
+    settings: {
+      世界: '地球', 时间: { 年: 7026, 月: 3, 日: 10, 时辰: '子时' },
+      宗门: '无', 身份: ['上班族'], 年龄: 26, 具体地点: '住处',
+      初始境界: { 大境界: '凡人', 小境界: '' },
+    },
+    body:
+      '明早九点还要改稿。你给工作群回了个“收到”，把闹钟拨到七点，又习惯性地往下刷。一条题为“睡不着就坐一会儿”的冥想视频停在指尖。画面里只有一把旧椅子，连字幕都慢了半拍。' +
+      '录教程的是个修士，却只说家常话。你第一次照做，肩膀反而绷得发酸。正要划走，喇叭里那人笑了一声：“是不是又耸肩了？放下来。”这一下还真被说中了。' +
+      '你放下手机，跟着声音再试一次。掌心渐渐有一缕细流，注意力一散，它便淡去；重新静下来，那缕气又清清楚楚地回来了。',
+  },
+  {
+    id: 'story-earth-library-notes', name: '旧页生息', subtitle: '图书室角落的一本手抄书',
+    desc: '表白被拒后，欺负你的同学又把图书室值日推给了你。整理旧书时，你翻出一本半文半白的《真气运行法》。',
+    cost: 0, glyph: '墨', 类型: '通用', tags: ['校园', '逆袭', '初识气感'],
+    constraints: traditionalEarthStart,
+    settings: {
+      世界: '地球', 时间: { 年: 7026, 月: 3, 日: 10, 时辰: '申时' },
+      宗门: '无', 身份: ['高中生'], 年龄: 17, 具体地点: '学校图书室',
+      初始境界: { 大境界: '凡人', 小境界: '' },
+    },
+    body:
+      '前几天，你鼓足勇气向喜欢的同学表白，对方轻声说了句“对不起”。今天放学，那几个惯常欺负你的人把扫帚塞进你手里，在值日表上把自己的名字也勾了。等你抬头，图书室里只剩下你。' +
+      '你挪开墙边那箱任人取阅的旧书，箱底滑出一本线订手抄本。封面题着《真气运行法》，字句半文半白，像是民国年间的笔记。写书的修士在页边留了一句白话：“我初学时也只顾找气，坐到腿麻。先看看自己哪里使着劲。”' +
+      '你倚着书架坐下，一点点松开从放学起就攥紧的手。掌间掠过一线温意；照页边的批注再试，那线温意又沿着同一处缓缓游过。走廊里响起关窗声，你把书轻轻合在手里。',
   },
   {
     id: 'story-sect-last-lamp',
@@ -784,7 +820,7 @@ export const findStory = (id: string | null): StoryOption | undefined =>
   id ? stories.find(s => s.id === id) : undefined;
 
 export function resolveStorySettings(story: StoryOption, sel: Selection): StorySettings {
-  const location = findLocation(sel.locationId);
+  const location = findLocation(sel.locationId, sel.地球设定);
   const world = location?.世界 ?? story.settings.世界;
   if (story.初始宗门) {
     const name = sel.开局宗门名称?.trim() || '未命名宗门';
@@ -802,6 +838,7 @@ export function resolveStorySettings(story: StoryOption, sel: Selection): StoryS
     };
   }
   return { ...story.settings,
+    ...(world === '地球' && story.settings.具体地点 && location ? { 具体地点: [location.生态, story.settings.具体地点].join('-') } : {}),
     时间: cultivationDate(story.settings.时间, world, { 年: world === '地球' ? 7026 : 7000, 月: 1, 日: 1 }),
     宗门: world !== '地球' && story.类型 === '通用' && findStory(story.id) ? sel.门派归属 || '散修' : story.settings.宗门,
   };
@@ -819,7 +856,7 @@ export function startingSectNameError(story: StoryOption | undefined, sel: Selec
 // ============ 故事约束校验 / 描述 ============
 export function isStoryAvailable(story: StoryOption, sel: Selection): boolean {
   if (storyWorldConflict(story, sel)) return false;
-  if (!isLocationAvailable(sel.locationId, sel.种族) || !isSectAvailable(story.settings.宗门, sel.locationId))
+  if (!isLocationAvailable(sel.locationId, sel.种族) || !isSectAvailable(story.settings.宗门, sel.locationId, sel.地球设定))
     return false;
   if (story.settings.初始境界.大境界 !== '凡人' && (!sel.root.elements.length || sel.root.elements.includes('无')))
     return false;
@@ -893,7 +930,7 @@ export function whyStoryUnavailable(story: StoryOption, sel: Selection): string[
   if (story.settings.初始境界.大境界 !== '凡人' && (!sel.root.elements.length || sel.root.elements.includes('无')))
     reasons.push('修士开局须选择灵根');
   if (!isLocationAvailable(sel.locationId, sel.种族)) reasons.push('请先选择当前种族可用的出生地');
-  if (!isSectAvailable(story.settings.宗门, sel.locationId)) reasons.push(`出生世界与${story.settings.宗门}不符`);
+  if (!isSectAvailable(story.settings.宗门, sel.locationId, sel.地球设定)) reasons.push(`出生世界与${story.settings.宗门}不符`);
   if (!c) return reasons;
 
   if (c.locationIds?.length) {
@@ -969,7 +1006,8 @@ export function whyStoryUnavailable(story: StoryOption, sel: Selection): string[
 export function describeConstraints(c?: StoryConstraints): string[] {
   if (!c) return [];
   const lines: string[] = [];
-  if (c.世界?.length) lines.push(`世界：${c.世界.join(' / ')}`);
+  if (c.地球设定) lines.push(c.地球设定);
+  else if (c.世界?.length) lines.push(`世界：${c.世界.join(' / ')}`);
   if (c.locationIds?.length) {
     const names = c.locationIds.map(id => findLocation(id)?.name).filter(Boolean) as string[];
     if (names.length) lines.push(`出生地：${names.join(' / ')}`);
@@ -1003,7 +1041,7 @@ export function describeSettings(s: StorySettings, world = s.世界): string[] {
   const t = cultivationDate(s.时间, world);
   return [
     `时间：修仙历${t.年}年 ${t.月}月 ${t.日}日${t.时辰 ? ' · ' + t.时辰 : ''}`,
-    `${world === '地球' ? '培养机构' : '宗门'}：${s.宗门}`,
+    ...(world === '地球' && s.宗门 === '无' ? [] : [`${world === '地球' ? '培养机构' : '宗门'}：${s.宗门}`]),
     `初始境界：${realmLabel(s.初始境界)}`,
   ];
 }
@@ -1014,6 +1052,8 @@ function storyWorldConflict(story: StoryOption, sel: Selection): string | undefi
   if (story.constraints?.世界?.length && !story.constraints.世界.includes(world)) return `开局世界须为：${story.constraints.世界.join(' / ')}`;
   if (story.settings.世界 && story.settings.世界 !== world) return `开局世界须为：${story.settings.世界}`;
   if (world === '地球') {
+    const mode = story.constraints?.地球设定;
+    if (mode && mode !== normalizeEarthMode(sel.地球设定)) return '地球设定须为：' + mode;
     if (!story.settings.世界 && !story.tags?.includes('自创')) return '此剧本适用于凡界、灵界、冥界';
     if (cultivationYear(story.settings.时间.年, world) < 7026) return '地球开局时间须从修仙历7026年起';
   }

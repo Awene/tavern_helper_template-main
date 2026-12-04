@@ -269,6 +269,7 @@ const onlyAvailable = ref(false);
 const _storyOrder = new Map(stories.map((s, i) => [s.id, i]));
 const filteredStories = computed(() => {
   const list = stories.filter(s => {
+    if (s.constraints?.地球设定 && s.constraints.地球设定 !== store.selection.地球设定) return false;
     if (kindFilter.value && s.类型 !== kindFilter.value) return false;
     if (onlyAvailable.value && !isStoryAvailable(s, store.selection)) return false;
     return true;

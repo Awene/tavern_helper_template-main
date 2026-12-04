@@ -57,6 +57,10 @@
           </span>
         </span>
       </div>
+      <div class="xs-summary-row">
+        <span class="xs-summary-label">地球设定</span>
+        <strong class="xs-summary-value">{{ store.selection.地球设定 }}</strong>
+      </div>
       <div class="xs-summary-row" v-if="location">
         <span class="xs-summary-label">{{ location.世界 === '地球' ? '开局地点' : '出生地' }}</span>
         <span class="xs-summary-value">
@@ -169,7 +173,7 @@ const rootName = computed(() => rootDisplayName(store.selection.root));
 const rootTier = computed(() => rootTierLabel(store.selection.root));
 const rootElements = computed(() => store.selection.root.elements);
 const physique = computed(() => physiqueResolved(store.selection.physique));
-const location = computed(() => findLocation(store.selection.locationId));
+const location = computed(() => findLocation(store.selection.locationId, store.selection.地球设定));
 const story = computed(() => {
   const id = store.selection.storyId;
   if (!id) return undefined;

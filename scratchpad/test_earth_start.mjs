@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
-import {config,store,exporter} from './test_start_selection.mjs';
+import {config,store,exporter,load,context} from './test_start_selection.mjs';
 let checks=0;
 const check=(v,m)=>{assert(v,m);checks++;};
 const setup=()=>{
@@ -127,3 +127,66 @@ store.setRace('妖族');
 store.selection.种族可化形 = false;
 check(store.selection.storyId === null && store.selection.locationId === null && !store.selection.国籍, '改为非人族清空地球出生地、国籍和剧本');
 console.log(`${checks} expanded Earth checks passed.`);
+
+const traditional = '传统地球';
+const revived = '灵气复苏地球';
+setup();
+check(store.selection.地球设定 === revived, '开局默认灵气复苏地球');
+store.selectMenpai('华夏修真科学技术大学');
+store.selection.地球设定 = traditional;
+check(store.selection.locationId === 'eco-earth-beijing' && !store.selection.storyId && !store.selection.门派归属, '切换传统地球保留城市，清理复苏剧本与机构');
+const oldPreset = JSON.parse(JSON.stringify(store.selection));
+delete oldPreset.地球设定;
+store.presets.push({id:'before-earth-mode',selection:{...oldPreset,storyId:'story-earth-dongfeng'}});
+store.loadPreset('before-earth-mode');
+check(store.selection.地球设定 === revived && store.selection.storyId === 'story-earth-dongfeng','旧命途仍按复苏模式恢复');
+
+const book = '《真气运行法》';
+const traditionalIds = ['story-earth-midnight-video','story-earth-library-notes'];
+for (const loc of earthLocations) {
+  store.selectLocation(loc.id);
+  store.selection.地球设定 = traditional;
+  for (const [i,id] of traditionalIds.entries()) {
+    store.selectStory(id);
+    const story = config.findStory(id);
+    check(store.selection.storyId === id && config.whyStoryUnavailable(story,store.selection).length === 0,loc.name + story.name + '可选');
+    for (const elements of [[],['无']])
+      check(!config.isStoryAvailable(story,{...store.selection,root:{...store.selection.root,elements}}),story.name+'须有灵根');
+    check(!config.isStoryAvailable(story,{...store.selection,种族:'妖族',种族可化形:true}),story.name+'化形亦不能在地球出生');
+    const data = exporter.buildInitialStatData(store.selection);
+    const prompt = exporter.generateAIPrompt(store.selection);
+    check(data.地点.具体地点 === loc.生态 + (i ? '-学校图书室' : '-住处'),loc.name+'具体场景');
+    check(data.修炼进度.境界 === '凡人' && data.寿元.年龄 === (i ? 17 : 26) && data.身份.includes(i ? '高中生' : '上班族'),story.name+'人物初值');
+    check((data.物品[book]?.数量 || 0) === i,story.name+'手抄本归属');
+    check(!prompt.includes('培养机构') && !loc.sects.some(s=>prompt.includes(s.name)) && !prompt.includes(loc.desc),loc.name+'传统地球无复苏资料');
+  }
+}
+store.savePreset('传统地球命途');
+store.resetAll();
+store.loadPreset(store.presets[0].id);
+check(store.selection.地球设定===traditional && store.selection.storyId===traditionalIds[1],'命途保留地球模式和剧本');
+store.selection.地球设定 = revived;
+check(!store.selection.storyId,'切回复苏模式撤销传统剧本');
+store.selectLocation('eco-zy-zhongzhou');
+store.selectStory('story-fan-renjian');
+store.selection.地球设定 = traditional;
+check(store.selection.storyId==='story-fan-renjian','界外开局可独立选择地球模式');
+
+const calls = [];
+const chat = {};
+load('src/shared/apiMode.ts').applyApiMode = async () => ({ok:true});
+Object.assign(context, {
+  insertOrAssignVariables(data, scope) {
+    calls.push(scope.type);
+    if (scope.type === 'chat') Object.assign(chat,data);
+  },
+  createChatMessages() { calls.push('send'); },
+  triggerSlash() { calls.push('trigger'); },
+});
+for (const mode of [traditional,revived]) {
+  store.selection.地球设定=mode;
+  calls.length=0;
+  check((await exporter.commitJourney(store.selection)).ok && chat.本格地球设定===mode,'从凡界开局写入聊天模式 '+mode);
+  check(calls.includes('chat') && calls.indexOf('chat')<calls.indexOf('send') && calls.at(-1)==='trigger','发送前已选定世界书');
+}
+console.log(checks+' Earth custom-start checks passed, including traditional and cross-world starts.');

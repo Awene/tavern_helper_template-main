@@ -25,7 +25,7 @@ export function reconcileSelection(sel: Selection): { selection: Selection; clea
     next.locationId = null;
     cleared.push('出生地');
   }
-  if (!isSectAvailable(next.门派归属, next.locationId)) {
+  if (!isSectAvailable(next.门派归属, next.locationId, next.地球设定)) {
     next.门派归属 = '';
     cleared.push('门派归属');
   }
@@ -42,7 +42,7 @@ export function reconcileSelection(sel: Selection): { selection: Selection; clea
 
 export function selectionConflict(sel: Selection): string | undefined {
   if (!isLocationAvailable(sel.locationId, sel.种族)) return '请重新选择出生地：冥界仅限冥族，地球仅限人族。';
-  if (!isSectAvailable(sel.门派归属, sel.locationId)) return '门派或培养机构与开局世界不符，请重新选择。';
+  if (!isSectAvailable(sel.门派归属, sel.locationId, sel.地球设定)) return '门派或培养机构与开局世界不符，请重新选择。';
   if (!isSelectedStoryValid(sel)) return '开局剧本未选择或条件不符，请重新选择。';
   return startingSectNameError(findStory(sel.storyId), sel);
 }

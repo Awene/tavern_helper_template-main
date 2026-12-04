@@ -21,6 +21,7 @@ import {
   startingSectNameError,
   describeSettings,
 } from './config';
+import { normalizeEarthMode } from './config/earthLocations';
 import { applyApiMode } from './apiMode';
 import { initialIdentities } from './identity';
 import { selectionConflict } from './selectionRules';
@@ -43,7 +44,7 @@ function resolveStory(sel: Selection): StoryOption | undefined {
 
 export function buildInitialStatData(sel: Selection): Record<string, any> {
   const physique = physiqueResolved(sel.physique);
-  const location = findLocation(sel.locationId);
+  const location = findLocation(sel.locationId, sel.地球设定);
   const difficulty = findDifficulty(sel.difficultyId);
   const story = resolveStory(sel);
   const rootName = rootDisplayName(sel.root);
@@ -357,7 +358,7 @@ export async function writeInitialStatData(data: Record<string, any>): Promise<b
 export function generateAIPrompt(sel: Selection): string {
   const physique = physiqueResolved(sel.physique);
   const story = resolveStory(sel);
-  const location = findLocation(sel.locationId);
+  const location = findLocation(sel.locationId, sel.地球设定);
   const difficulty = findDifficulty(sel.difficultyId);
   const rootName = rootDisplayName(sel.root);
   const rootTier = rootTierCanonical(sel.root);
@@ -539,6 +540,14 @@ export async function commitJourney(sel: Selection): Promise<{ ok: boolean; reas
   // 1) 写 MVU 变量
   const mvuOk = await writeInitialStatData(data);
   if (!mvuOk) return { ok: false, reason: '写入 MVU 变量失败' };
+
+  // 世界书通过 getLocalVar 读取聊天变量，跨界后继续使用同一设定。
+  try {
+    await insertOrAssignVariables({ 本格地球设定: normalizeEarthMode(sel.地球设定) }, { type: 'chat' });
+  } catch (err) {
+    console.error('[自定义开局] 写入地球设定失败：', err);
+    return { ok: false, reason: '地球设定保存失败，请重试' };
+  }
 
   // 2) 生成 AI 提示词并发送
   try {

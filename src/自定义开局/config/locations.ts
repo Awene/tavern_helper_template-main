@@ -1,4 +1,4 @@
-import type { EcoEntity, LocationNode, LocationOption, RaceName } from '../types';
+import type { EarthMode, EcoEntity, LocationNode, LocationOption, RaceName } from '../types';
 import spiritRegions from './spiritLocations.json';
 import { underworldRegions } from './underworldLocations';
 import { earthRegions } from './earthLocations';
@@ -670,7 +670,7 @@ export const LOCATION_WORLDS = [
   { name: LOCATION_WORLD, description: LOCATION_WORLD_DESC, regions: LOCATION_REGIONS },
   { name: '灵界', description: '生于灵界，灵气充沛，修行迅速；应对天魔入侵。', regions: spiritRegions as LocationNode[] },
   { name: '冥界', description: '仅冥族可在此开局。灵气稀薄，修行缓慢，亡魂与常住者共居。', regions: underworldRegions },
-  { name: '地球', description: '仅人族可在此开局。开始都市生活或修行求学。', regions: earthRegions },
+  { name: '地球', description: '仅人族可在此开局，出生国家决定起始城市。', regions: earthRegions },
 ];
 export const isWorldAvailable = (world: string, race: RaceName): boolean =>
   LOCATION_WORLDS.some(w => w.name === world) && (world !== '冥界' || race === '冥族') && (world !== '地球' || race === '人族');
@@ -681,10 +681,12 @@ export function isLocationAvailable(id: string | null, race: RaceName): boolean 
 }
 
 /** 已知宗门限所属世界；自创宗门由自创剧本定义。 */
-export function isSectAvailable(sect: string, locationId: string | null): boolean {
+export function isSectAvailable(sect: string, locationId: string | null, mode?: EarthMode): boolean {
   const name = sect.replace(/[（(].*$/, '').trim();
   const homes = locations.filter(l => l.sects?.some(s => s.name === name));
-  return !homes.length || homes.some(l => l.世界 === findLocation(locationId)?.世界);
+  const world = findLocation(locationId)?.世界;
+  if (world === '地球' && mode === '传统地球') return !homes.length;
+  return !homes.length || homes.some(l => l.世界 === world);
 }
 export const ALL_LOCATION_REGIONS = LOCATION_WORLDS.flatMap(w => w.regions);
 export const worldForRegion = (id: string) => LOCATION_WORLDS.find(w => w.regions.some(r => r.id === id));
@@ -710,8 +712,12 @@ export const locations: LocationOption[] = (() => {
   return out;
 })();
 
-export const findLocation = (id: string | null): LocationOption | undefined =>
-  id ? locations.find(l => l.id === id) : undefined;
+export function findLocation(id: string | null, mode?: EarthMode): LocationOption | undefined {
+  const place = locations.find(l => l.id === id);
+  if (place?.世界 !== '地球' || mode !== '传统地球') return place;
+  const { id: placeId, name, 世界, 地域, 生态, 具体地点 } = place;
+  return { id: placeId, name, 世界, 地域, 生态, 具体地点 };
+}
 
 // ============ 全域宗门（供门派归属选择：不限出生地） ============
 export interface SectRef {
