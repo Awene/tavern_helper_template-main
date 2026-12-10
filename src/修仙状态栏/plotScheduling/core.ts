@@ -20,6 +20,31 @@ export const rank = (ctx: PlotContext) => Math.max(0, ['凡人','炼气','筑基
 export const place = ({ data }: PlotContext) => String(data.地点?.具体地点 || '');
 export const identity = ({ data }: PlotContext) => [].concat(data.身份 || []).join(' ');
 export const always = () => true;
+export const chapter = (name: string, condition: string, gate: PlotCondition = always): PlotChapter => ({ name, condition, gate });
+export const regionOrPlace = (ctx: PlotContext) => regionOf(ctx) + place(ctx);
+export const hasLoc = (ctx: PlotContext, re: RegExp) => re.test(regionOrPlace(ctx));
+export const hasOpening = (ctx: PlotContext, storyId: string, flags: readonly string[] = []) =>
+ ctx.data.__custom_start__?.story === storyId || [].concat(ctx.data.__custom_start__?.flags || []).some(f => flags.includes(f));
+export const branchOf = (ctx: PlotContext, plotName: string, aliases: readonly string[] = []) => {
+ for (const k of [plotName, ...aliases]) {
+  const b = ctx.data.历练?.[k]?.分支;
+  if (b) return String(b);
+ }
+ return '';
+};
+export const favorOf = (ctx: PlotContext, ...names: string[]) => {
+ const rel = ctx.data.关系列表 || {};
+ for (const n of names) {
+  const r = rel[n];
+  if (r) return Number(r.好感度 ?? r.好感 ?? 0);
+ }
+ return 0;
+};
+export const raceOf = ({ data }: PlotContext) =>
+ typeof data.种族 === 'string' ? data.种族 : String(data.种族?.主种族 || data.种族?.名称 || '');
+export const worldIn = (ctx: PlotContext, ...worlds: string[]) => worlds.includes(world(ctx));
+export const rankAtLeast = (ctx: PlotContext, minRank: number, lateOnly = false) =>
+ lateOnly ? rank(ctx) > minRank || (rank(ctx) === minRank && /后|圆满|巅峰/.test(realm(ctx))) : rank(ctx) >= minRank;
 /** Only hard eligibility and reading ranges. The model chooses narrative timing; this never mutates state. */
 export function dispatchPlots(data: any, _action: string, plots: readonly PlotDefinition[], _daily: readonly DailyDefinition[] = [], entries?: readonly string[]) {
  const diagnostics: string[] = [];

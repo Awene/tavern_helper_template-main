@@ -1,5 +1,5 @@
-import type { PlotDefinition, PlotChapter, PlotCondition } from '../core';
-import { rank, realm, place, identity, always } from '../core';
+import type { DailyDefinition, PlotDefinition, PlotChapter, PlotCondition } from '../core';
+import { rank, realm, place, identity, always, hasLoc, raceOf } from '../core';
 export const inside = ({ data }: { data: any }) => /五毒|雨瘴林|神木殿|百草瘴|百毒瘴|万毒窟|炼蛊池|五圣秘浴|百草坡|天蜈|灵蛇|魔蝎|圣蟾|鬼蛛/.test(String(data.地点?.地域 || '') + String(data.地点?.具体地点 || ''));
 export const availableRegion = (ctx: { data: any }) => (!ctx.data.地点?.世界 || ctx.data.地点.世界 === '凡界') && (/南疆|五毒|雨瘴林|翠玉丘|十万大山|永恒谷|云梦泽|锦绣稻乡|神木莽原/.test(String(ctx.data.地点?.地域 || '') + place(ctx)) || inside(ctx));
 const chapter = (name: string, condition: string, gate: PlotCondition = always): PlotChapter => ({ name, condition, gate });
@@ -16,7 +16,7 @@ export const dreamPlot: PlotDefinition = {
  ],
 };
 export const saintPlot: PlotDefinition = {
- name: '五毒圣女幽月情缘', entry: '[事件]五毒教-圣女', order: 20, world: '凡界', region: availableRegion, completedAliases: ['五毒教圣女', '五毒圣女·幽月情缘'],
+ name: '五毒圣女幽月情缘', entry: '[事件]五毒教-圣女', order: 20, world: '凡界', regionName: '南疆', region: availableRegion, completedAliases: ['五毒教圣女', '五毒圣女·幽月情缘'],
  chapters: [
   chapter('第一幕', '筑基及以上，五毒教内', ctx=>rank(ctx)>=2 && inside(ctx)),
   chapter('第二幕', '金丹及以上，好感至少50', ctx=>rank(ctx)>=3 && favor(ctx)>=50),
@@ -35,5 +35,124 @@ export const ancestorPlot: PlotDefinition = {
   chapter('第五幕', '化神及以上，祖窟专属开局授权', ctx=>rank(ctx)>=5),
  ],
 };
-export const nanjiangPlots = [dreamPlot, saintPlot, ancestorPlot];
-export const nanjiangDaily = [{ name: '五毒教日常', entry: '[事件]五毒教-日常' }];
+
+const wltyLoc = /云梦泽|武陵桃源|落英溪/;
+const wyazLoc = /十万大山|妖祖谷|万妖朝祖殿/;
+const cygdLoc = /云梦泽|沉郢古都|郢城/;
+const xhgcLoc = /永恒谷|猩红古战场|断脊岭/;
+const ymfLoc = /永恒谷|通幽阁|幽冥府|九幽泉|千棺谷/;
+const wymLoc = /十万大山|万妖盟|潜龙渊|梧桐祭巢/;
+const qxzLoc = /翠玉丘|造物殿|千形宗|百草幽潭|化兽渊/;
+const nwzLoc = /南冥大渊|云梦泽|女娲止水渊|鸿蒙水眼/;
+const isYao = (ctx: { data: any }) => raceOf(ctx).includes('妖');
+
+export const njWltyPlot: PlotDefinition = {
+ name: '桃源一梦换浮生',
+ entry: '[事件]南疆-桃源一梦换浮生',
+ order: 31,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, wltyLoc),
+ chapters: [chapter('第一幕', '炼气及以上，云梦泽／武陵桃源／落英溪', ctx => rank(ctx) >= 1 && hasLoc(ctx, wltyLoc))],
+};
+
+export const njWyazPlot: PlotDefinition = {
+ name: '朝祖荣光藏噬魂',
+ entry: '[事件]南疆-朝祖荣光藏噬魂',
+ order: 32,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, wyazLoc),
+ chapters: [
+  chapter('第一幕', '筑基及以上妖族，十万大山／妖祖谷／万妖朝祖殿', ctx => rank(ctx) >= 2 && isYao(ctx) && hasLoc(ctx, wyazLoc)),
+  chapter('第二幕', '元婴及以上妖族，十万大山／妖祖谷／万妖朝祖殿', ctx => rank(ctx) >= 4 && isYao(ctx) && hasLoc(ctx, wyazLoc)),
+ ],
+};
+
+export const njCygdPlot: PlotDefinition = {
+ name: '沉郢九歌抢残简',
+ entry: '[事件]南疆-沉郢九歌抢残简',
+ order: 33,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, cygdLoc),
+ chapters: [
+  chapter('第一幕', '筑基及以上，云梦泽／沉郢古都／郢城', ctx => rank(ctx) >= 2 && hasLoc(ctx, cygdLoc)),
+  chapter('第二幕', '金丹及以上，云梦泽／沉郢古都／郢城', ctx => rank(ctx) >= 3 && hasLoc(ctx, cygdLoc)),
+ ],
+};
+
+export const njXhgcPlot: PlotDefinition = {
+ name: '猩红血莲断残劫',
+ entry: '[事件]南疆-猩红血莲断残劫',
+ order: 34,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, xhgcLoc),
+ chapters: [chapter('第一幕', '金丹及以上，永恒谷／猩红古战场／断脊岭', ctx => rank(ctx) >= 3 && hasLoc(ctx, xhgcLoc))],
+};
+
+export const ymfJyPlot: PlotDefinition = {
+ name: '幽冥永恒探九幽',
+ entry: '[事件]南疆-幽冥永恒探九幽',
+ order: 35,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, ymfLoc),
+ chapters: [
+  chapter('第一幕', '金丹及以上，永恒谷／通幽阁／幽冥府／九幽泉／千棺谷', ctx => rank(ctx) >= 3 && hasLoc(ctx, ymfLoc)),
+  chapter('第二幕', '元婴及以上，永恒谷／通幽阁／幽冥府／九幽泉／千棺谷', ctx => rank(ctx) >= 4 && hasLoc(ctx, ymfLoc)),
+ ],
+};
+
+export const wymLfPlot: PlotDefinition = {
+ name: '龙潜凤栖定妖盟',
+ entry: '[事件]南疆-龙潜凤栖定妖盟',
+ order: 36,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, wymLoc),
+ chapters: [
+  chapter('第一幕', '筑基及以上，十万大山／万妖盟／潜龙渊／梧桐祭巢', ctx => rank(ctx) >= 2 && hasLoc(ctx, wymLoc)),
+  chapter('第二幕', '金丹及以上，十万大山／万妖盟／潜龙渊／梧桐祭巢', ctx => rank(ctx) >= 3 && hasLoc(ctx, wymLoc)),
+ ],
+};
+
+export const qxzBcPlot: PlotDefinition = {
+ name: '百草幽潭破畸变',
+ entry: '[事件]南疆-百草幽潭破畸变',
+ order: 37,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, qxzLoc),
+ chapters: [chapter('第一幕', '化神及以上，翠玉丘／造物殿／千形宗／百草幽潭／化兽渊', ctx => rank(ctx) >= 5 && hasLoc(ctx, qxzLoc))],
+};
+
+export const njNwzPlot: PlotDefinition = {
+ name: '女娲止水镇鸿蒙',
+ entry: '[事件]南疆-女娲止水镇鸿蒙',
+ order: 38,
+ world: '凡界',
+ regionName: '南疆',
+ region: ctx => hasLoc(ctx, nwzLoc),
+ chapters: [chapter('第一幕', '化神及以上，南冥大渊／云梦泽／女娲止水渊／鸿蒙水眼', ctx => rank(ctx) >= 5 && hasLoc(ctx, nwzLoc))],
+};
+
+export const nanjiangPlots = [
+ dreamPlot,
+ saintPlot,
+ ancestorPlot,
+ njWltyPlot,
+ njWyazPlot,
+ njCygdPlot,
+ njXhgcPlot,
+ ymfJyPlot,
+ wymLfPlot,
+ qxzBcPlot,
+ njNwzPlot,
+];
+export const nanjiangDaily: DailyDefinition[] = [
+ { name: '五毒教日常', entry: '[事件]五毒教-日常' },
+ { name: '湘灵九歌日常', entry: '[事件]湘灵阁-日常' },
+ { name: '翠玉千形山城见闻', entry: '[事件]南疆-翠玉千形山城见闻' },
+];
