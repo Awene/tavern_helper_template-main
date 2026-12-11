@@ -5106,6 +5106,8 @@
           待接取: 'pending',
           进行中: 'active',
           待结算: 'ready',
+          待抉择: 'ready',
+          待平息: 'ready',
           已完成: 'complete',
           失败: 'failed',
         };
@@ -5118,10 +5120,15 @@
             });
           });
 
-          const title = section.title || fields.任务 || '未命名任务';
-          const status = fields.状态 || '待接取';
+          const story = fields.类别 === '剧情';
+          const title = section.title || fields.任务 || fields.事件 || (story ? '未命名剧情' : '未命名任务');
+          const status = fields.状态 || (story ? '进行中' : '待接取');
           const statusType = statusClass[status] || 'pending';
-          const meta = [
+          const meta = story ? [
+            ['fa-solid fa-book-open', '幕次', fields.幕次 || fields.阶段],
+            ['fa-solid fa-mountain-sun', '难度', fields.难度],
+            ['fa-solid fa-hourglass-half', '紧迫', fields.紧迫],
+          ].filter(([, , value]) => value) : [
             ['fa-solid fa-user-tie', '委托方', fields.委托方 || '未说明'],
             ['fa-solid fa-mountain-sun', '难度', fields.难度 || '未定'],
             ['fa-solid fa-hourglass-half', '截止', fields.截止时间 || '无'],
@@ -5133,7 +5140,7 @@
             )
             .join('');
 
-          const detailKeys = ['目标', '进展', '奖励', '交付'];
+          const detailKeys = story ? ['局势', '契机', '焦点', '目标', '进展', '牵涉', '分支', '推进线索'] : ['目标', '进展', '奖励', '交付'];
           const detailHtml = detailKeys
             .filter(key => fields[key])
             .map(
@@ -5144,7 +5151,7 @@
 
           html +=
             `<div class="action-panel task-panel task-status-${statusType}">` +
-            `<div class="panel-header"><i class="panel-icon fa-solid fa-clipboard-list"></i><span class="panel-title">${_.escape(title)}</span><span class="task-status">${_.escape(status)}</span><i class="panel-toggle fa-solid fa-chevron-down"></i></div>` +
+            `<div class="panel-header"><i class="panel-icon fa-solid ${story ? 'fa-book-open' : 'fa-clipboard-list'}"></i><span class="panel-title">${_.escape(title)}</span><span class="task-status">${_.escape(status)}</span><i class="panel-toggle fa-solid fa-chevron-down"></i></div>` +
             `<div class="panel-content"><div class="task-meta">${metaHtml}</div>${detailHtml ? `<div class="task-detail">${detailHtml}</div>` : ''}</div>` +
             `</div>`;
         });

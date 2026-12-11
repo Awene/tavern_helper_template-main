@@ -1,3 +1,4 @@
+import { openingPlot } from './openingPlot';
 /**
  * 把玩家选择组装成 MVU 的 stat_data，并写入当前消息的酒馆变量。
  * 输出形状对齐 src/修仙状态栏/schema.ts。
@@ -43,6 +44,7 @@ function resolveStory(sel: Selection): StoryOption | undefined {
 // 物品规范化逻辑已抽到 ./itemNormalizer.ts(UI 卡片与此处共用)
 
 export function buildInitialStatData(sel: Selection): Record<string, any> {
+  const plot = openingPlot(sel.storyId);
   const physique = physiqueResolved(sel.physique);
   const location = findLocation(sel.locationId, sel.地球设定);
   const difficulty = findDifficulty(sel.difficultyId);
@@ -289,7 +291,7 @@ export function buildInitialStatData(sel: Selection): Record<string, any> {
         分配人物: [],
       },
     } : {},
-    任务: { 聚焦任务: null, 已完成任务: [], 条目: {} },
+    历练: plot ? { [plot.name]: plot.task } : {},
     地点: {
       世界: location?.世界 || LOCATION_WORLD,
       地域: location?.地域 || '中原',
@@ -303,9 +305,13 @@ export function buildInitialStatData(sel: Selection): Record<string, any> {
     },
     状态效果: {},
     事件: {
-      开启: false,
-      标题: '',
-      阶段: '',
+      聚焦模式: '自动',
+      开启: Boolean(plot),
+      标题: plot?.name ?? '',
+      阶段: plot?.task.阶段 ?? '',
+      ...(sel.storyId === 'story-zayou' ? { 进度: { 问道之始: { 测灵已揭示: false } } } : {}),
+      聚焦任务: null,
+      已完成任务: [],
       已完成事件: [],
     },
     // —— 原 修炼功法.功法 ——
@@ -368,6 +374,7 @@ export function generateAIPrompt(sel: Selection): string {
   const raceDetail = race.detailLabel ? sel.种族细分.trim() : '';
 
   const lines: string[] = [];
+  if (openingPlot(sel.storyId)) lines.push('【祖窟首幕】开局确认页已展示首幕，司南、蛊经和历练已入档。呈现吞果、昏迷、苏醒及识海低语，停在玩家决定如何回应之前。实际通过入门考核后才收束第一幕。');
 
   // —— 角色信息 ——
   lines.push('【角色信息】');

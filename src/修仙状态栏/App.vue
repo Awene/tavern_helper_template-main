@@ -83,18 +83,6 @@
         <button
           v-if="!state.appCollapsed"
           type="button"
-          class="xy-summary-btn"
-          title="打开总结助手"
-          @click="openSummary"
-        >
-          <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true">
-            <path d="M4 5h16v2H4V5zm0 4h16v2H4V9zm0 4h10v2H4v-2zm0 4h16v2H4v-2z" />
-          </svg>
-          <span>总结</span>
-        </button>
-        <button
-          v-if="!state.appCollapsed"
-          type="button"
           class="xy-settings-btn"
           title="打开设置"
           @click="state.settingsOpen = true"
@@ -193,6 +181,7 @@
             </div>
           </div>
 
+          <PlotFocus />
           <div class="xy-overview-grid">
             <!-- 三脉资源：压缩为细条，为灵根与体质腾出横向空间 -->
             <div class="xy-resources">
@@ -787,6 +776,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { publishSharedTheme, readSharedTheme, subscribeSharedTheme, type SharedTheme } from '../shared/theme';
 import { useDataStore } from './store';
 import PageAssets from './pages/PageAssets.vue';
+import PlotFocus from './pages/PlotFocus.vue';
 import PageTasks from './pages/PageTasks.vue';
 import PageStorage from './pages/PageStorage.vue';
 import PageRelations from './pages/PageRelations.vue';
@@ -1095,20 +1085,6 @@ function toggleTheme() {
   applyTheme(isDark.value ? 'light' : 'dark', true);
 }
 
-// 打开「总结助手」面板：向总结脚本(主页面)广播事件。
-// eventEmit 是酒馆助手的全局事件总线，跨消息 iframe ↔ 预设脚本送达；
-// 总结.js 里 eventOn('本格修仙:打开总结', showSettingsPopup) 接收并弹出面板。
-function openSummary() {
-  try {
-    if (typeof eventEmit === 'function') {
-      eventEmit('本格修仙:打开总结');
-    } else {
-      console.warn('[状态栏] eventEmit 不可用，无法打开总结');
-    }
-  } catch (e) {
-    console.error('[状态栏] 打开总结失败：', e);
-  }
-}
 onMounted(() => {
   try {
     const saved = Number(localStorage.getItem(UI_SCALE_STORAGE_KEY));

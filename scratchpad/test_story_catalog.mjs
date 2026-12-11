@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { config, store, exporter } from './test_start_selection.mjs';
 let checks = 0;
 const check = (v, msg) => {
@@ -8,7 +9,13 @@ const check = (v, msg) => {
 };
 const general = ['story-zayou', 'story-yinyu', 'story-fuchou', 'story-dadao', 'story-fan-zhigen', 'story-fan-renjian', 'story-wanderer-auction'];
 const removed = ['story-tianxuan-zayou', 'story-lingfeng-yueye', 'story-liuli-baicao', 'story-nanjiang-fox'];
-check(config.stories.length === 27, '27 openings including the two traditional Earth stories');
+const filename = fileURLToPath(new URL('../../Cultivation-Card-Game/Doc/世界书设定相关/开局清单.csv', import.meta.url));
+if (!process.argv.includes('--csv-patch')) {
+  const catalog = fs.readFileSync(filename, 'utf8');
+  const ids = Array.from(catalog.matchAll(/^"\d+","(story-[^"]+)"/gm), match => match[1]);
+  assert.deepEqual(ids.sort(), Array.from(config.stories, story => story.id).sort(), 'documented and selectable openings match');
+}
+
 for (const id of general.filter(id => id !== 'story-wanderer-auction')) {
   const story = config.findStory(id);
   check(story.body.length >= (id === 'story-zayou' ? 200 : 300) && story.constraints.必须人形, id + ' concrete scene and matching shape constraint');
@@ -88,7 +95,6 @@ check(!exporter.generateAIPrompt(store.selection).includes('凡人初期'), 'cus
 console.log(`${checks} story catalog checks passed.`);
 
 if (process.argv.includes('--csv-patch')) {
-  const filename = 'D:/application/Tavern/mod/世界书/Cultivation-Card-Game/Doc/开局清单.csv';
   const old = fs.readFileSync(filename, 'utf8');
   const header = old.replace(/^\uFEFF/, '').split(/\r?\n/)[0];
   const quote = v => '"' + String(v ?? '').replaceAll('"', '""') + '"';

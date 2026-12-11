@@ -39,7 +39,7 @@ export const PHYSIQUE_TIER_INTRO: Record<PhysiqueTier, string> = {
 
 /**
  * 预设体质清单。
- * 数据同步自 Cultivation-Card-Game/Doc/预设体质清单.csv；
+ * 数据同步自 Cultivation-Card-Game/Doc/世界书设定相关/预设体质清单.csv；
  * 分类与五行只用于开局界面筛选，不额外推导规则效果。
  */
 export const physiques: PhysiqueOption[] = [

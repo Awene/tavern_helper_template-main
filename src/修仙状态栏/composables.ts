@@ -45,7 +45,7 @@ const npcAvatars = reactive<Record<string, string>>({});
 
 // ============ 常量 ============
 export const tabs = [
-  { label: '任务', icon: '任' },
+  { label: '历练', icon: '历' },
   { label: '技艺', icon: '技' },
   { label: '储物', icon: '囊' },
   { label: '关系', icon: '缘' },
@@ -739,8 +739,8 @@ export const performDelete = () => {
       if (data.固定资产) delete data.固定资产[c.key];
       break;
     case 'task':
-      if (data.任务?.条目) delete data.任务.条目[c.key];
-      if (data.任务?.聚焦任务 === c.key) data.任务.聚焦任务 = null;
+      if (data.历练) delete data.历练[c.key];
+      if (data.事件?.聚焦任务 === c.key) data.事件.聚焦任务 = null;
       break;
     case 'npc':
       if (data.关系列表) delete data.关系列表[c.key];

@@ -1,44 +1,42 @@
 <template>
   <section class="xy-page xy-page-tasks">
     <div v-if="state.editMode" class="xy-asset-toolbar xy-task-toolbar">
-      <span>任务名与各字段均可编辑；结清奖励后记录完成，失败或放弃时删除。</span>
-      <button type="button" class="xy-effect-add" @click="addTask">＋ 新增任务</button>
+      <span>选择历练类别，展开查看或编辑进展。</span>
+      <button type="button" class="xy-effect-add" @click="addTask">＋ 新增历练</button>
     </div>
 
     <div class="xy-task-focus">
       <span class="xy-task-field-label">聚焦任务</span>
-      <select v-if="state.editMode" v-model="store.data.任务.聚焦任务" class="xy-task-status-select">
+      <select v-if="state.editMode" v-model="store.data.事件.聚焦任务" class="xy-task-status-select">
         <option :value="null">无</option>
         <option v-for="name in Object.keys(tasks)" :key="name" :value="name">{{ name }}</option>
       </select>
-      <strong v-else>{{ store.data.任务.聚焦任务 || '无' }}</strong>
+      <strong v-else>{{ store.data.事件.聚焦任务 || '无' }}</strong>
     </div>
-    <details v-if="state.editMode || store.data.任务.已完成任务.length" class="xy-task-history">
-      <summary>已完成任务 · {{ store.data.任务.已完成任务.length }}</summary>
+    <details v-if="state.editMode || store.data.事件.已完成任务.length" class="xy-task-history">
+      <summary>已完成任务 · {{ store.data.事件.已完成任务.length }}</summary>
       <EditableValue v-if="state.editMode" v-model="completedText" label="已完成任务（每行一个任务名）" multiline :rows="4" />
-      <ul v-else><li v-for="name in store.data.任务.已完成任务" :key="name">{{ name }}</li></ul>
+      <ul v-else><li v-for="name in store.data.事件.已完成任务" :key="name">{{ name }}</li></ul>
     </details>
 
     <div v-if="!_.isEmpty(tasks)" class="xy-rumor-filter">
       <button type="button" :class="['xy-chip', { active: taskFilter === 'all' }]" @click="taskFilter = 'all'">
         全部 <em>{{ Object.keys(tasks).length }}</em>
       </button>
-      <button type="button" :class="['xy-chip', { active: taskFilter === '进行中' }]" @click="taskFilter = '进行中'">
-        进行中 <em>{{ runningCount }}</em>
-      </button>
-      <button type="button" :class="['xy-chip', { active: taskFilter === '待结算' }]" @click="taskFilter = '待结算'">
-        待结算 <em>{{ settlementCount }}</em>
+      <button v-for="category in categories" :key="category" type="button"
+        :class="['xy-chip', { active: taskFilter === category }]" @click="taskFilter = category">
+        {{ category }} <em>{{ Object.values(tasks).filter(task => task.类别 === category).length }}</em>
       </button>
     </div>
 
     <div v-if="_.isEmpty(tasks) && !state.editMode" class="xy-empty">
       <div class="xy-empty-mark">闲</div>
-      <p>当前没有已接取的任务</p>
+      <p>尚无历练记录</p>
     </div>
 
     <div v-else-if="_.isEmpty(filteredTasks)" class="xy-empty xy-empty-soft">
       <div class="xy-empty-mark">·</div>
-      <p>该状态下暂无任务</p>
+      <p>此类暂无历练</p>
     </div>
 
     <div v-else class="xy-task-grid">
@@ -72,7 +70,7 @@
           @keydown.enter.self.prevent="toggleCard('task', String(taskName))"
           @keydown.space.self.prevent="toggleCard('task', String(taskName))"
         >
-          <span class="xy-task-seal" aria-hidden="true">{{ task.状态 === '待结算' ? '成' : '令' }}</span>
+          <span class="xy-task-seal" aria-hidden="true">{{ task.类别 === '剧情' ? '幕' : '令' }}</span>
           <span class="xy-task-title">
             <EditableValue
               :model-value="String(taskName)"
@@ -83,7 +81,7 @@
           </span>
           <select v-if="state.editMode" v-model="task.状态" class="xy-task-status-select" @click.stop>
             <option value="进行中">进行中</option>
-            <option value="待结算">待结算</option>
+            <option v-for="s in ['待结算', '待平息', '待抉择']" :key="s">{{ s }}</option>
           </select>
           <span v-else :class="['xy-task-status', { ready: task.状态 === '待结算' }]">{{ task.状态 }}</span>
           <span v-if="task.难度" class="xy-task-difficulty">
@@ -95,7 +93,18 @@
         </div>
 
         <div v-show="state.editMode || isCardOpen('task', String(taskName))" class="xy-task-body xy-collapsible-body">
-          <div class="xy-task-objective">
+          <div v-if="state.editMode" class="xy-task-detail"><span>类别</span>
+            <select class="xy-task-status-select" v-model="task.类别"><option v-for="c in categories" :key="c">{{ c }}</option></select>
+          </div>
+          <div v-if="task.类别 === '剧情'" class="xy-story-fields">
+            <div v-for="field in storyFields.filter(f => state.editMode || task[f])" :key="field" class="xy-task-detail">
+              <span>{{ field }}</span><EditableValue :model-value="task[field]" :label="field" @update:model-value="task[field] = String($event)" />
+            </div>
+            <label v-if="state.editMode"><input type="checkbox" v-model="task.本幕进行中" /> 本幕进行中</label>
+            <span v-else-if="task.本幕进行中 != null">{{ task.本幕进行中 ? '本幕进行中' : '幕间' }}</span>
+            <span v-if="task.触发时间">触发于 {{ formatTime(task.触发时间) }}</span>
+          </div>
+          <div v-if="task.类别 === '委托' || task.目标" class="xy-task-objective">
             <span class="xy-task-field-label">目标</span>
             <EditableValue v-model="task.目标" label="目标" multiline :rows="2" />
           </div>
@@ -105,7 +114,7 @@
             <EditableValue v-model="task.进展" label="进展" multiline :rows="2" />
           </div>
 
-          <div class="xy-task-details">
+          <div v-if="task.类别 === '委托'" class="xy-task-details">
             <div class="xy-task-detail">
               <span>委托方</span>
               <strong><EditableValue v-model="task.委托方" label="委托方" /></strong>
@@ -120,7 +129,7 @@
             </div>
           </div>
 
-          <div class="xy-task-deadline">
+          <div v-if="task.类别 === '委托' || task.截止时间" class="xy-task-deadline">
             <span class="xy-task-field-label">期限</span>
             <template v-if="task.截止时间">
               <span v-if="!state.editMode" :class="{ overdue: isOverdue(task.截止时间) }">
@@ -156,27 +165,30 @@
 
 <script setup lang="ts">
 import _ from 'lodash';
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { isCardOpen, requestDelete, showToast, state, toggleCard } from '../composables';
 import { useDataStore } from '../store';
 import CopyNameButton from './CopyNameButton.vue';
 import EditableValue from './EditableValue.vue';
 
 const store = useDataStore();
-const tasks = computed(() => store.data.任务.条目);
+const tasks = computed(() => store.data.历练);
 const completedText = computed({
-  get: () => store.data.任务.已完成任务.join('\n'),
-  set: (value: string) => { store.data.任务.已完成任务 = [...new Set(value.split('\n').map(name => name.trim()).filter(Boolean))]; },
+  get: () => store.data.事件.已完成任务.join('\n'),
+  set: (value: string) => { store.data.事件.已完成任务 = [...new Set(value.split('\n').map(name => name.trim()).filter(Boolean))]; },
 });
-const taskFilter = ref<'all' | '进行中' | '待结算'>('all');
-const runningCount = computed(() => Object.values(tasks.value).filter(task => task.状态 === '进行中').length);
-const settlementCount = computed(() => Object.values(tasks.value).filter(task => task.状态 === '待结算').length);
+const taskFilter = ref<'all' | '委托' | '剧情'>('all');
+const showPlot = () => { taskFilter.value = '剧情'; };
+onMounted(() => document.addEventListener('xy-show-plot', showPlot));
+onBeforeUnmount(() => document.removeEventListener('xy-show-plot', showPlot));
+const storyFields = ['当前节点', '幕次', '阶段', '分支', '局势', '契机', '焦点', '紧迫', '牵涉', '推进线索'] as const;
+const categories = ['委托', '剧情'] as const;
 const filteredTasks = computed(() =>
-  taskFilter.value === 'all' ? tasks.value : _.pickBy(tasks.value, task => task.状态 === taskFilter.value),
+  taskFilter.value === 'all' ? tasks.value : _.pickBy(tasks.value, task => task.类别 === taskFilter.value),
 );
 const hours = ['子时', '丑时', '寅时', '卯时', '辰时', '巳时', '午时', '未时', '申时', '酉时', '戌时', '亥时'] as const;
 
-type TaskEntry = (typeof store.data.任务.条目)[string];
+type TaskEntry = (typeof store.data.历练)[string];
 type TaskRecord = Record<string, TaskEntry>;
 type TaskTime = { 年: number; 月: number; 日: number; 时辰: string };
 
@@ -188,8 +200,9 @@ function uniqueName(record: TaskRecord, base: string): string {
 }
 
 function addTask() {
-  const name = uniqueName(tasks.value, '新任务');
+  const name = uniqueName(tasks.value, taskFilter.value === '剧情' ? '新剧情' : '新委托');
   tasks.value[name] = {
+    类别: taskFilter.value === '剧情' ? '剧情' : '委托',
     状态: '进行中',
     委托方: '未知',
     难度: '未定',
@@ -218,7 +231,7 @@ function renameTask(oldName: string, rawName: string) {
   );
   for (const name of Object.keys(tasks.value)) delete tasks.value[name];
   for (const [name, value] of entries) tasks.value[name] = value;
-  if (store.data.任务.聚焦任务 === oldName) store.data.任务.聚焦任务 = newName;
+  if (store.data.事件.聚焦任务 === oldName) store.data.事件.聚焦任务 = newName;
 }
 
 function newTime(): TaskTime {
@@ -241,6 +254,7 @@ function isOverdue(deadline: TaskTime): boolean {
 </script>
 
 <style scoped>
+.xy-story-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr)); gap: 8px 14px; padding: 10px; border-inline-start: 2px solid currentColor; overflow-wrap: anywhere; }
 .xy-task-focus { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .xy-task-focus strong { overflow-wrap: anywhere; }
 .xy-task-history { margin-bottom: 16px; padding: 10px 12px; border: 1px solid currentColor; border-radius: 6px; }

@@ -8,6 +8,9 @@
 @import url('https://testingcf.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css');
 
 :root {
+  --xy-plot-purple: #7c3a8f;
+  --xy-plot-purple-soft: rgba(124, 58, 143, 0.08);
+  --xy-plot-purple-border: rgba(124, 58, 143, 0.42);
   /* 主色板 · 宣纸 / 墨 / 朱砂 / 淡金 / 山黛 */
   --xy-paper: #f7f1e3;
   --xy-paper-soft: #faf6ee;
@@ -106,6 +109,9 @@
 /* ============ 夜间模式 ============ */
 :root[data-theme='dark'],
 html[data-theme='dark'] {
+  --xy-plot-purple: #c084fc;
+  --xy-plot-purple-soft: rgba(192, 132, 252, 0.12);
+  --xy-plot-purple-border: rgba(168, 85, 247, 0.48);
   --xy-el-hundun: #d4c8e8;
   --xy-paper: #1f1c25;
   --xy-paper-soft: #25212c;

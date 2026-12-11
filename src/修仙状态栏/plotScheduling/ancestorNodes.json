@@ -1,0 +1,47 @@
+[
+  {
+    "id": "WDZK-01",
+    "phase": "第一幕",
+    "type": "开始"
+  },
+  {
+    "id": "WDZK-02",
+    "phase": "第一幕",
+    "type": "中间"
+  },
+  {
+    "id": "WDZK-03",
+    "phase": "第二幕",
+    "type": "中间"
+  },
+  {
+    "id": "WDZK-04",
+    "phase": "第三幕",
+    "type": "分支"
+  },
+  {
+    "id": "WDZK-05",
+    "phase": "第三幕",
+    "type": "中间"
+  },
+  {
+    "id": "WDZK-06",
+    "phase": "第三幕",
+    "type": "结束"
+  },
+  {
+    "id": "WDZK-07",
+    "phase": "第四幕",
+    "type": "中间"
+  },
+  {
+    "id": "WDZK-08",
+    "phase": "第五幕",
+    "type": "中间"
+  },
+  {
+    "id": "WDZK-09",
+    "phase": "第五幕",
+    "type": "结束"
+  }
+]

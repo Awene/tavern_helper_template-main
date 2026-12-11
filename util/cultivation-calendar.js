@@ -93,6 +93,12 @@ export function normalizeCalendarState(input) {
         : ['聚焦任务', '已完成任务'].includes(key) ? value : convertTask(value),
     ]));
   }
+  if (input.历练 && typeof input.历练 === 'object') result.历练 = mapRecords(input.历练, task => {
+    if (!task || typeof task !== 'object') return task;
+    const entry = { ...task };
+    for (const field of ['截止时间', '触发时间']) if (entry[field] != null) entry[field] = normalizeOptional(entry[field]);
+    return entry;
+  });
   if (input.固定资产) result.固定资产 = mapRecords(input.固定资产, raw => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
     const asset = { ...raw };

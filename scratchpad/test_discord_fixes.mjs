@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
+import _ from 'lodash';
 
 const card = '../Cultivation-Card-Game/';
 const source = fs.readFileSync(card + '脚本/【本格修仙】总结.js', 'utf8');
@@ -20,18 +21,14 @@ function check(value, label) { assert.ok(value, label); checks++; }
 function summaryHarness() {
   const state = { chat: 'A', book: 'A', writes: [], errors: [], successes: [], hidden: 0, fail: false };
   const c = {
-    console: { error() {}, warn() {} },
+    _, structuredClone, console: { error() {}, warn() {} },
     SillyTavern: { getCurrentChatId: () => state.chat },
     getActiveWorldbookName: () => state.book,
     formatErrorMessage: e => e.message,
     toastr: { error: x => state.errors.push(x), success: x => state.successes.push(x) },
     showSummaryHint() {}, showSummaryHintFor() {},
-    ensureWorldbookExists: async () => {}, getWorldbookEntriesSafe: async () => [],
+    ensureWorldbookExists: async () => {}, getWorldbookEntriesSafe: async () => structuredClone(state.entries),
     buildSummaryOrderMap: () => new Map(), CONFIG: { ENTRY_START_ORDER: 1 },
-    createWorldbookEntries: async (book, entries) => {
-      if (state.fail) throw Error('write failed');
-      state.writes.push({ book, entries });
-    },
     reorderAllSummaryEntries: async () => {}, reorderAllMegaSummaryEntries: async () => {},
     setMegaSummaryMapping: async () => {}, parseMegaSummaryEntryName: () => null,
     getSettings: () => ({ autoHideSummarizedFloors: true }),
@@ -39,15 +36,23 @@ function summaryHarness() {
     buildSummaryPromptParams: async () => ({}), buildMegaSummaryPromptParams: async () => ({}),
     callSummaryApi: async () => '正常总结', callMegaSummaryApi: async () => '正常大总结',
     normalizeWorldbookEntries: x => x,
-    updateWorldbookWith: async (_name, fn) => { const old = [{ name: '原总结', enabled: true }]; fn(old); state.disabled = !old[0].enabled; },
+    updateWorldbookWith: async (book, fn) => {
+      if (state.fail) throw Error('write failed');
+      state.entries = fn(structuredClone(state.entries));
+      state.writes.push({ book, entries: structuredClone(state.entries) });
+      state.disabled = !state.entries[0].enabled;
+      return structuredClone(state.entries);
+    },
   };
+  state.entries = [{ uid: 0, name: '原总结', enabled: true }];
   vm.createContext(c);
-  const names = ['errorCatched', 'summaryChatEpoch', 'captureSummaryContext', 'validateSummaryContent',
+  const names = ['errorCatched', 'summaryChatEpoch', 'changingSummaryBinding', 'summaryWrites', 'queueSummaryWrite', 'captureSummaryContext', 'changeSummaryBinding',
+    'isGeminiInputBlock', 'validateSummaryContent', 'isMegaSummaryEntry', 'captureSummaryTarget', 'writeSummaryEntry',
     'upsertSummaryEntryByName', 'upsertMegaSummaryEntry', 'executeSummary', 'executeMegaSummary'];
   vm.runInContext(names.map(n => snippets.get(n)).join('\n') + '\nglobalThis.run=executeSummary; globalThis.mega=executeMegaSummary;', c);
   return { state, c };
 }
-for (const invalid of ['API Error: HTTP 524', 'API请求失败 [HTTP 524]', '{"error":{"message":"timeout"}}', '<html>Bad Gateway</html>', '']) {
+for (const invalid of ['API Error: HTTP 524', 'API请求失败 [HTTP 524]', '{"error":{"message":"timeout"}}', '<html>Bad Gateway</html>', 'blockReason: PROHIBITED_CONTENT\nblockReasonMessage: The prompt could not be submitted.', '']) {
   const { state, c } = summaryHarness(); c.callSummaryApi = async () => invalid;
   await c.run(0, 20, '总结0-20楼');
   check(!state.writes.length && !state.hidden && !state.successes.length, 'invalid response not saved: ' + invalid);
@@ -71,6 +76,20 @@ for (const switchBack of [false, true]) {
   check(state.writes.length === 1 && state.hidden === 1 && state.successes.length === 1, 'successful summary unchanged');
 }
 
+for (const change of ['edit', 'remove', 'rebind']) {
+  const { state, c } = summaryHarness();
+  state.entries.push({ uid: 1, name: '总结0-20楼', content: '原文', enabled: true });
+  let finish;
+  c.callSummaryApi = () => new Promise(resolve => { finish = resolve; });
+  const running = c.run(0, 20, '总结0-20楼');
+  await new Promise(resolve => setImmediate(resolve));
+  if (change === 'edit') state.entries[1].content = '手改内容';
+  if (change === 'remove') state.entries.pop();
+  if (change === 'rebind') await vm.runInContext('changeSummaryBinding(async () => {})', c);
+  finish('迟到的回复');
+  await running;
+  check(!state.writes.length && state.errors.length, 'late write rejected: ' + change);
+}
 const worldSource = fs.readFileSync(card + '脚本/【本格修仙】世界推进.js', 'utf8');
 const time = day => ({ 年: 7026, 月: 9, 日: day, 时辰: '子时' });
 const stat = (start, end) => ({ 传闻: { 上次世界推进时间点: time(start) }, 时间: time(end) });
@@ -99,20 +118,18 @@ assert.throws(() => resolver({ type: 'normal', input: trigger, isMainRequest: tr
 check(resolver({ type: 'regenerate', input: '', isMainRequest: true }).data.cultivationWorldAdvance.start.日 === 1, 'regeneration uses original snapshot');
 events.chat(); check(!host.CultivationWorldAdvance.pending(), 'chat change clears pending');
 
-const ejsContext = {};
-vm.runInNewContext(fs.readFileSync('D:/application/Tavern/SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js', 'utf8'), ejsContext);
-for (const filename of ['🔌 Gemini头部.txt', '🔌 Gemini尾部.txt']) {
-  const text = fs.readFileSync(card + '预设/本格修仙/条目/' + filename, 'utf8');
-  const rendered = await ejsContext.ejs.render(text, { getvar: key => key === 'ai模型' ? 'Gemini' : '' }, { async: true });
-  check(!text.includes('lastMessageId') && !rendered.includes('<%'), filename + ' renders without chat-context dependency');
-  if (filename.includes('头部')) {
-    check(rendered.includes('{{setvar::ai模型::Gemini}}') && rendered.includes('<role_adapter model="Gemini">'), 'Gemini header declares its profile and output adapter');
-  } else {
-    check(rendered.includes('output_template'), 'Gemini tail follows the current output contract');
-    const inactive = await ejsContext.ejs.render(text, { getvar: () => 'Claude' }, { async: true });
-    check(inactive.trim() === '', 'Gemini tail is omitted for another model');
-  }
-}
+const nativePreset = JSON.parse(fs.readFileSync(card + '预设/本格修仙/本格修仙-test.json', 'utf8'));
+const enabledIds = new Set(nativePreset.prompt_order[0].order.filter(p => p.enabled).map(p => p.identifier));
+const geminiHead = nativePreset.prompts.find(p => p.name === '🔌 Gemini头部');
+check(enabledIds.has(geminiHead.identifier) && geminiHead.content.includes('{{setvar::ai模型::Gemini}}')
+  && geminiHead.content.includes('<role_adapter'), 'Gemini header declares its profile and output adapter');
+const tails = nativePreset.prompts.filter(p => p.name.startsWith('🔌 Gemini') && p !== geminiHead);
+check(tails.filter(p => enabledIds.has(p.identifier)).length === 1, 'exactly one active Gemini output adapter');
+const plainTail = tails.find(p => p.name === '🔌 Gemini非预填充');
+check(plainTail.content.includes('<recorder_output>') && plainTail.content.includes('<recorder_thinking>'),
+  'non-prefill Gemini tail matches the current output contract');
+check([geminiHead, ...tails].every(p => !p.content.includes('lastMessageId')),
+  'Gemini header and tails do not depend on a chat floor');
 console.log('Discord fixes:', checks, 'checks passed');
 
 const { config, store, exporter } = await import('./test_start_selection.mjs');

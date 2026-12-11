@@ -11,7 +11,7 @@ export const COMPONENT_BASELINE = {
   helper: '4.9.3',
   template: '1.17.8.1',
   router: '0.19.6',
-  preset: '2026.11.06',
+  preset: '2026.12.11',
   routerConfig: '2026.11.06',
 };
 export function compareComponentVersion(current: string, expected: string): number | null {
@@ -143,35 +143,35 @@ export async function inspectComponents(): Promise<ComponentCheck[]> {
   try {
     const diagnostics = host.CultivationRuleRouter?.getDiagnostics?.();
     const bound = getCharWorldbookNames('current');
-    const books = [bound.primary, ...bound.additional].filter(Boolean) as string[];
-    const matches = books.map(book => ({ book, value: diagnostics?.books[book] })).filter(x => x.value);
-    const compatible = matches.filter(x => x.value?.metadata?.id === 'bengexiuxian');
-    const versions = compatible.map(x => x.value!.metadata!.version);
-    const state: CheckState = !diagnostics
-      ? 'unknown'
-      : !matches.length
-        ? 'missing'
-        : !diagnostics.ready || !diagnostics.enabled || !compatible.length || compatible.every(x => !x.value!.rules)
-          ? 'warning'
-          : versions.some(v => versionState(v, COMPONENT_BASELINE.routerConfig) !== 'ok')
-            ? 'warning'
-            : 'ok';
-    rows.push({
+    const mainBook = bound.additional.includes('本格数值化修仙') ? '本格数值化修仙' : bound.primary;
+    const config = mainBook ? diagnostics?.books[mainBook] : undefined;
+    const revision = config?.metadata?.id === 'bengexiuxian' ? config.metadata.version : '';
+    const row: ComponentCheck = {
       id: 'routerConfig',
       name: '本卡路由配置',
       expected: COMPONENT_BASELINE.routerConfig,
-      state,
-      current: versions.join(' / ') || (matches.length ? '未标注版本' : '未确认配置'),
-      detail: !diagnostics
-        ? '请更新路由插件，以读取配置版本。'
-        : !diagnostics.enabled
-          ? '路由插件总开关已关闭。'
-          : state === 'ok'
-            ? '当前角色绑定世界书已配置，存在启用的路由规则。'
-            : matches.length && !compatible.length
-              ? '已找到路由规则，但已导入的配置缺少本卡版本标识。请刷新酒馆加载新版路由插件，再重新导入本卡路由配置。'
-              : '请导入本卡新版路由配置，并确认绑定世界书及路由规则已启用。',
-    });
+      current: revision || (config ? '未标注本卡版本' : '未确认配置'),
+      state: 'warning',
+      detail: '',
+    };
+    if (!diagnostics || !diagnostics.ready) {
+      row.state = 'unknown';
+      row.detail = '路由插件的检测接口尚未就绪，请刷新酒馆后重试。';
+    } else if (!diagnostics.enabled) {
+      row.detail = '路由插件总开关已关闭。';
+    } else if (!config) {
+      row.state = 'missing';
+      row.detail = '当前角色的主世界书没有路由配置，请核对绑定名称并导入随卡路由配置。';
+    } else if (!revision) {
+      row.detail = '已找到主世界书的规则，但缺少本卡配置修订号。请在路由插件中导入随卡路由配置，再点重新检测。';
+    } else if (!config.rules) {
+      row.detail = '配置已导入，主世界书的路由规则均未启用。';
+    } else {
+      row.state = versionState(revision, row.expected);
+      row.detail =
+        row.state === 'ok' ? '主世界书的路由配置已启用，版本达到基线。' : '请在路由插件中导入随卡的新版路由配置。';
+    }
+    rows.push(row);
   } catch {
     rows.push({
       id: 'routerConfig',

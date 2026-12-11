@@ -19,31 +19,95 @@ new Function('module', 'exports', 'require', '_', ts.transpileModule(read('src/�
 }).outputText)(frontend, frontend.exports, name => name.includes('cultivation-tasks') ? { normalizeTasks }
   : name.includes('cultivation-calendar') ? calendar : name.includes('string-array') ? { normalizeStringArray } : require(name), _);
 
+// 从 Ver.1.3 实际发布 PNG 读取当时的初始化档案与变量脚本。
+const releasedCard = fs.readFileSync('../Cultivation-Card-Game/发布文件/Ver.1.3/本格修仙 Ver.1.3.png');
+function readReleasedCharacter(bytes) {
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const length = bytes.readUInt32BE(offset);
+    const type = bytes.toString('ascii', offset + 4, offset + 8);
+    const payload = bytes.subarray(offset + 8, offset + 8 + length);
+    offset += 12 + length;
+    if (type === 'tEXt' && payload.toString('ascii', 0, 6) === 'chara\0') {
+      return JSON.parse(Buffer.from(payload.subarray(6).toString(), 'base64').toString()).data;
+    }
+  }
+  throw new Error('Ver.1.3 角色卡缺少 chara');
+}
+const released = readReleasedCharacter(releasedCard);
+const initEntry = released.character_book.entries.find(e => e.comment.startsWith('[initvar]'));
+const oldState = require('yaml').parse(initEntry.content);
+assert.deepEqual(oldState.任务, { 聚焦任务:null, 已完成任务:[], 条目:{} });
+oldState.寿元.生日=7000;
+oldState.寿元.冥族停龄=true;
+oldState.修炼进度.上次突破时间点=7025;
+oldState.__custom_start__ = { flags:['专属开局'], story:'story-test', districtSetting:'旧开局扩展' };
+oldState.其他插件 = { 记录:'原值' };
+oldState.任务 = { 聚焦任务:'守门', 已完成任务:['领牌'], 条目:{ 守门:{ 状态:'待结算', 奖励:'十灵石', 进展:'已交接' } } };
+Object.assign(oldState.事件, { 开启:true, 标题:'梦茧', 阶段:'集毒', 已完成事件:['五毒教·入宗介绍'], 进度:{ 蛇:true } });
+const archiveSchema = released.extensions.tavern_helper.scripts.find(script => script.name === '变量结构');
+assert.ok(archiveSchema);
+const releasedContext = vm.createContext({ z, _, YAML:require('yaml'), $(){}, console });
+vm.runInContext(archiveSchema.content.replace(/^import .*?;\r?\n/, '').replace('export const Schema', 'const Schema'), releasedContext);
+const archivedSave = plain(vm.runInContext('Schema', releasedContext).parse(oldState));
+for (const schema of [vm.runInContext('Schema', context), frontend.exports.CultivationStatusSchema]) {
+  const migrated = plain(schema.parse(archivedSave));
+  assert.equal(migrated.历练.守门.进展,'已交接');
+  assert.equal(migrated.历练.守门.状态,'待结算');
+  assert.equal(migrated.历练.守门.奖励,'十灵石');
+  assert.equal(migrated.事件.聚焦任务,'守门');
+  assert.deepEqual(migrated.事件.已完成任务,['领牌']);
+  assert.equal(migrated.事件.标题,'梦茧');
+  assert.deepEqual(migrated.事件.进度,{ 蛇:true });
+  assert.deepEqual(migrated.事件.已完成事件,['五毒教·入宗介绍']);
+  for (const [key, value] of Object.entries(archivedSave)) {
+    if (key !== '任务' && key !== '事件') assert.deepEqual(migrated[key],value,key);
+  }
+  assert.deepEqual(plain(schema.parse(migrated)),migrated);
+  for (const malformed of [{ 标题:null, 阶段:32, 进度:null }, { 进度:'{"蛇":true}' }]) {
+    const state = plain(schema.parse({ 任务:JSON.stringify(oldState.任务), 事件:JSON.stringify(malformed) }));
+    assert.equal(state.事件.聚焦任务,'守门');
+    assert.equal(state.事件.阶段,'');
+    if (malformed.进度) assert.deepEqual(state.事件.进度,{蛇:true});
+  }
+}
 const legacy = { 聚焦任务: '寻人', 已完成任务: ['入门', '入门', ' 领牌 ', 42], 寻人: { 进展: '找到线索', 截止时间: '公元2026年2月3日' } };
 const saved = structuredClone(legacy);
 for (const schema of [vm.runInContext('Schema', context), frontend.exports.CultivationStatusSchema]) {
   const state = schema.parse({ 地点: { 世界: '地球' }, 任务: legacy });
-  assert.equal(state.任务.聚焦任务, '寻人');
-  assert.deepEqual(plain(state.任务.已完成任务), ['入门', '领牌']);
-  assert.equal(state.任务.条目.寻人.进展, '找到线索');
-  assert.equal(state.任务.条目.寻人.截止时间.年, 7026);
-  assert.deepEqual(plain(schema.parse(state).任务), plain(state.任务));
-  assert.deepEqual(plain(schema.parse({}).任务), { 聚焦任务: null, 已完成任务: [], 条目: {} });
+  assert.equal(state.事件.聚焦任务, '寻人');
+  assert.deepEqual(plain(state.事件.已完成任务), ['入门', '领牌']);
+  assert.equal(state.历练.寻人.进展, '找到线索');
+  assert.equal(state.历练.寻人.截止时间.年, 7026);
+  assert.equal(state.历练.寻人.类别, '委托');
+  assert.ok(!Object.hasOwn(state, '任务'));
+  assert.deepEqual(plain(schema.parse(state)), plain(state));
+  assert.deepEqual(plain(schema.parse({}).历练), {});
+  const mixed = schema.parse({ 任务: { 条目: { 寻人: { 奖励: '丹药', 进展: '旧' } } },
+    历练: [{ 名称: '寻人', 进展: '新' }, { 名称: '山门', 当前节点: 'A1', 状态: ' 待抉择 ', 本幕进行中: '否' }] });
+  assert.equal(mixed.历练.寻人.奖励, '丹药');
+  assert.equal(mixed.历练.寻人.进展, '新');
+  assert.equal(mixed.历练.山门.类别, '剧情');
+  assert.equal(mixed.历练.山门.状态, '待抉择');
+  assert.equal(mixed.历练.山门.本幕进行中, false);
+  const wrapped = schema.parse({ 历练: { 条目: { 访仙: { 进展: ['见到山门', '已通传'], 状态: '待选择' } } } });
+  assert.equal(wrapped.历练.访仙.进展, '见到山门；已通传');
+  assert.equal(wrapped.历练.访仙.状态, '待抉择');
+  const loose = schema.parse({ 历练: '{"护送":"已抵达","寻路":{"状态":"错字"},"空":null}' });
+  assert.equal(loose.历练.护送.进展, '已抵达');
+  assert.equal(loose.历练.寻路.状态, '进行中');
+  assert.ok(!Object.hasOwn(loose.历练, '空'));
 }
 assert.deepEqual(legacy, saved, 'migration does not mutate old snapshot');
-assert.equal(normalizeTasks({ 聚焦任务: '不存在' }).聚焦任务, null);
-assert.deepEqual(normalizeTasks({ 聚焦任务: { 状态: '进行中' }, 已完成任务: { 状态: '进行中' } }), { 聚焦任务: null, 已完成任务: [], 条目: {} });
-assert.equal(normalizeTasks({ 寻人: { 进展: '旧' }, 条目: { 寻人: { 进展: '新' } } }).条目.寻人.进展, '新');
 const patch = vm.runInContext('jsonPatchPreprocessor', context);
 const variables = { stat_data: { 任务: legacy } };
 const commands = [{ type: 'set', args: ['任务.寻人.进展', '新线索'] }, { type: 'set', args: ['任务.聚焦任务', '寻人'] },
   { type: 'insert', args: ['任务', '护送', { 目标: '抵达' }] }, { type: 'delete', args: ['任务', '寻人'] }];
 patch(variables, commands);
-assert.equal(commands[0].args[0], '任务.条目.寻人.进展');
-assert.equal(commands[1].args[0], '任务.聚焦任务');
-assert.equal(commands[2].args[0], '任务.条目');
-assert.equal(commands[3].args[0], '任务.条目');
-assert.equal(variables.stat_data.任务.聚焦任务, '寻人');
+assert.equal(commands[0].args[0], '历练.寻人.进展');
+assert.equal(commands[1].args[0], '事件.聚焦任务');
+assert.equal(commands[2].args[0], '历练');
+assert.equal(commands[3].args[0], '历练');
+assert.equal(variables.stat_data.事件.聚焦任务, '寻人');
 
 for (const value of ['正常剧情中提到 PROHIBITED_CONTENT', '<UpdateVariable><JSONPatch>[{"op":"replace","path":"/任务/条目/测试/进展","value":"Error: 401"}]</JSONPatch></UpdateVariable>',
   '{"analysis":"PROHIBITED_CONTENT", "json_patch":[]}', { text: '正常工具调用', tool_calls: [] }]) assert.equal(describeMvuRequestError(value), null);
@@ -56,6 +120,15 @@ for (const [value, expected] of [
   [new Error('Failed to fetch'), '网络'],
 ]) assert.ok(describeMvuRequestError(value).includes(expected));
 const notices = [];
+const refused = 'blockReason: PROHIBITED_CONTENT\nblockReasonMessage: The prompt could not be submitted.';
+const rows = [{ role: 'assistant', message: refused }, { role: 'user', message: refused }, { role: 'assistant', message: '剧情' }];
+const reader = { getChatMessages: () => rows };
+const restoreReader = installMvuRequestGuard(reader, () => {});
+assert.deepEqual(reader.getChatMessages().map(row => row.message), ['', refused, '剧情']);
+assert.equal(rows[0].message, refused);
+restoreReader();
+assert.equal(reader.getChatMessages(), rows);
+assert.match(describeMvuRequestError(refused), /内容限制/);
 let response = '{"error":{"message":"PROHIBITED_CONTENT"}}', parsing = 0;
 const scope = { generateRaw: async () => response, generate: async () => { throw new Error('401 invalid api key'); } };
 const original = scope.generateRaw;
@@ -80,12 +153,14 @@ const ejsModule = { exports: {} };
 vm.runInNewContext(read('D:/application/Tavern/SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js'), { module: ejsModule, exports: ejsModule.exports });
 const variablesRoot = '../Cultivation-Card-Game/世界书/变量/';
 for (const file of fs.readdirSync(variablesRoot).filter(name => name.includes('输出列表') && name.endsWith('.ejs'))) {
-  for (const tasks of [undefined, {}, legacy, normalizeTasks(legacy), { 聚焦任务: '失效任务', 已完成任务: ['完成', '完成'], 条目: {} }]) {
-    const data = { 任务: tasks }, snapshot = structuredClone(data);
+  for (const data of [{}, { 任务: legacy }, normalizeTasks({ 任务: legacy }), { 任务: { 聚焦任务: '失效任务', 已完成任务: ['完成', '完成'], 条目: {} } }]) {
+    const snapshot = plain(data);
     const output = ejsModule.exports.render(read(variablesRoot + file), { _, YAML: require('yaml'), getMessageVar: () => data, getvar: () => '[]' }, { escape: value => String(value) });
     const actual = require('yaml').parse(output.match(/<status_current_variable>([\s\S]*?)<\/status_current_variable>/)[1]);
-    assert.deepEqual(actual.任务, normalizeTasks(tasks), file);
-    assert.deepEqual(data, snapshot, 'prompt fallback must not rewrite saved variables');
+    assert.ok(!Object.hasOwn(actual, '任务'), file);
+    assert.deepEqual(actual.历练, plain(normalizeTasks(data).历练), file);
+    assert.deepEqual(actual.事件, plain(normalizeTasks(data).事件), file);
+    assert.deepEqual(plain(data), snapshot, 'prompt fallback must not rewrite saved variables');
   }
 }
 console.log('PASS: task schemas, migration, legacy patch paths, calendar preservation, API failure interception, normal replies and cancellation.');

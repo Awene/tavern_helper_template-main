@@ -30,7 +30,8 @@
             "type": "string"
           }
         }
-      }
+      },
+      "additionalProperties": {}
     },
     "姓名": {
       "default": "User",
@@ -188,77 +189,95 @@
         }
       }
     },
-    "任务": {
+    "历练": {
       "default": {},
       "type": "object",
-      "properties": {
-        "聚焦任务": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "已完成任务": {
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "条目": {
-          "default": {},
-          "type": "object",
-          "propertyNames": {
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "状态": {
+            "default": "进行中",
+            "type": "string",
+            "enum": [
+              "进行中",
+              "待结算",
+              "待平息",
+              "待抉择"
+            ]
+          },
+          "委托方": {
+            "default": "未知",
             "type": "string"
           },
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "状态": {
-                "default": "进行中",
-                "type": "string",
-                "enum": [
-                  "进行中",
-                  "待结算"
-                ]
-              },
-              "委托方": {
-                "default": "未知",
-                "type": "string"
-              },
-              "难度": {
-                "default": "未定",
-                "type": "string"
-              },
-              "目标": {
-                "default": "",
-                "type": "string"
-              },
-              "进展": {
-                "default": "",
-                "type": "string"
-              },
-              "奖励": {
-                "default": "无",
-                "type": "string"
-              },
-              "交付": {
-                "default": "无",
-                "type": "string"
-              },
-              "截止时间": {
-                "default": null,
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/__schema8"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
+          "难度": {
+            "default": "未定",
+            "type": "string"
+          },
+          "目标": {
+            "default": "",
+            "type": "string"
+          },
+          "进展": {
+            "default": "",
+            "type": "string"
+          },
+          "奖励": {
+            "default": "无",
+            "type": "string"
+          },
+          "交付": {
+            "default": "无",
+            "type": "string"
+          },
+          "截止时间": {
+            "$ref": "#/$defs/__schema9"
+          },
+          "类别": {
+            "default": "委托",
+            "type": "string",
+            "enum": [
+              "委托",
+              "剧情"
+            ]
+          },
+          "紧迫": {
+            "type": "string"
+          },
+          "牵涉": {
+            "type": "string"
+          },
+          "焦点": {
+            "type": "string"
+          },
+          "阶段": {
+            "type": "string"
+          },
+          "分支": {
+            "type": "string"
+          },
+          "推进线索": {
+            "type": "string"
+          },
+          "当前节点": {
+            "type": "string"
+          },
+          "幕次": {
+            "type": "string"
+          },
+          "局势": {
+            "type": "string"
+          },
+          "契机": {
+            "type": "string"
+          },
+          "本幕进行中": {
+            "type": "boolean"
+          },
+          "触发时间": {
+            "$ref": "#/$defs/__schema9"
           }
         }
       }
@@ -311,6 +330,29 @@
           "default": "",
           "type": "string"
         },
+        "聚焦模式": {
+          "default": "自动",
+          "type": "string",
+          "enum": [
+            "自动",
+            "手动",
+            "暂停"
+          ]
+        },
+        "聚焦任务": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "已完成任务": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "已完成事件": {
           "default": [],
           "type": "array",
@@ -334,7 +376,7 @@
         "type": "string"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema9"
+        "$ref": "#/$defs/__schema10"
       }
     },
     "功法": {
@@ -344,23 +386,23 @@
         "type": "string"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema10"
+        "$ref": "#/$defs/__schema11"
       }
     },
     "灵石": {
-      "$ref": "#/$defs/__schema12"
+      "$ref": "#/$defs/__schema13"
     },
     "物品": {
-      "$ref": "#/$defs/__schema14"
-    },
-    "装备": {
       "$ref": "#/$defs/__schema15"
     },
-    "傀儡": {
+    "装备": {
       "$ref": "#/$defs/__schema16"
     },
+    "傀儡": {
+      "$ref": "#/$defs/__schema17"
+    },
     "灵兽": {
-      "$ref": "#/$defs/__schema19"
+      "$ref": "#/$defs/__schema20"
     },
     "关系列表": {
       "default": {},
@@ -418,7 +460,7 @@
                   "type": "string"
                 },
                 "additionalProperties": {
-                  "$ref": "#/$defs/__schema9"
+                  "$ref": "#/$defs/__schema10"
                 }
               },
               "功法": {
@@ -428,23 +470,23 @@
                   "type": "string"
                 },
                 "additionalProperties": {
-                  "$ref": "#/$defs/__schema10"
+                  "$ref": "#/$defs/__schema11"
                 }
               },
               "灵石": {
-                "$ref": "#/$defs/__schema12"
+                "$ref": "#/$defs/__schema13"
               },
               "物品": {
-                "$ref": "#/$defs/__schema14"
-              },
-              "装备": {
                 "$ref": "#/$defs/__schema15"
               },
-              "傀儡": {
+              "装备": {
                 "$ref": "#/$defs/__schema16"
               },
+              "傀儡": {
+                "$ref": "#/$defs/__schema17"
+              },
               "灵兽": {
-                "$ref": "#/$defs/__schema19"
+                "$ref": "#/$defs/__schema20"
               },
               "性格": {
                 "default": "",
@@ -494,37 +536,37 @@
                 "const": "傀儡"
               },
               "在场": {
-                "$ref": "#/$defs/__schema20"
-              },
-              "品质": {
                 "$ref": "#/$defs/__schema21"
               },
-              "境界": {
+              "品质": {
                 "$ref": "#/$defs/__schema22"
               },
-              "五行": {
+              "境界": {
                 "$ref": "#/$defs/__schema23"
               },
-              "标签": {
+              "五行": {
                 "$ref": "#/$defs/__schema24"
               },
-              "描述": {
+              "标签": {
                 "$ref": "#/$defs/__schema25"
+              },
+              "描述": {
+                "$ref": "#/$defs/__schema26"
               },
               "资源池": {
                 "$ref": "#/$defs/__schema5"
               },
               "防御力": {
-                "$ref": "#/$defs/__schema26"
-              },
-              "技能": {
                 "$ref": "#/$defs/__schema27"
               },
-              "状态效果": {
+              "技能": {
                 "$ref": "#/$defs/__schema28"
               },
-              "好感度": {
+              "状态效果": {
                 "$ref": "#/$defs/__schema29"
+              },
+              "好感度": {
+                "$ref": "#/$defs/__schema30"
               }
             },
             "required": [
@@ -539,37 +581,37 @@
                 "const": "灵兽"
               },
               "在场": {
-                "$ref": "#/$defs/__schema20"
-              },
-              "品质": {
                 "$ref": "#/$defs/__schema21"
               },
-              "境界": {
+              "品质": {
                 "$ref": "#/$defs/__schema22"
               },
-              "五行": {
+              "境界": {
                 "$ref": "#/$defs/__schema23"
               },
-              "标签": {
+              "五行": {
                 "$ref": "#/$defs/__schema24"
               },
-              "描述": {
+              "标签": {
                 "$ref": "#/$defs/__schema25"
+              },
+              "描述": {
+                "$ref": "#/$defs/__schema26"
               },
               "资源池": {
                 "$ref": "#/$defs/__schema5"
               },
               "防御力": {
-                "$ref": "#/$defs/__schema26"
-              },
-              "技能": {
                 "$ref": "#/$defs/__schema27"
               },
-              "状态效果": {
+              "技能": {
                 "$ref": "#/$defs/__schema28"
               },
-              "好感度": {
+              "状态效果": {
                 "$ref": "#/$defs/__schema29"
+              },
+              "好感度": {
+                "$ref": "#/$defs/__schema30"
               }
             },
             "required": [
@@ -621,6 +663,7 @@
       }
     }
   },
+  "additionalProperties": {},
   "$defs": {
     "__schema0": {
       "default": {
@@ -630,6 +673,14 @@
       },
       "type": "object",
       "properties": {
+        "生日": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "冥族停龄": {
+          "type": "boolean"
+        },
         "年龄": {
           "default": 0,
           "type": "number"
@@ -752,6 +803,19 @@
       },
       "type": "object",
       "properties": {
+        "上次突破时间点": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "境界": {
           "default": "凡人",
           "type": "string"
@@ -951,6 +1015,17 @@
       }
     },
     "__schema9": {
+      "default": null,
+      "anyOf": [
+        {
+          "$ref": "#/$defs/__schema8"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema10": {
       "type": "object",
       "properties": {
         "类型": {
@@ -985,7 +1060,7 @@
         }
       }
     },
-    "__schema10": {
+    "__schema11": {
       "type": "object",
       "properties": {
         "使用中": {
@@ -1001,7 +1076,7 @@
           "type": "string"
         },
         "五行": {
-          "$ref": "#/$defs/__schema11"
+          "$ref": "#/$defs/__schema12"
         },
         "类型": {
           "default": "心法",
@@ -1042,7 +1117,7 @@
         }
       }
     },
-    "__schema11": {
+    "__schema12": {
       "type": "string",
       "enum": [
         "金",
@@ -1055,15 +1130,15 @@
         "混沌"
       ]
     },
-    "__schema12": {
+    "__schema13": {
       "default": 0,
       "description": "默认单位为下品灵石",
-      "$ref": "#/$defs/__schema13"
-    },
-    "__schema13": {
-      "type": "number"
+      "$ref": "#/$defs/__schema14"
     },
     "__schema14": {
+      "type": "number"
+    },
+    "__schema15": {
       "default": {},
       "type": "object",
       "propertyNames": {
@@ -1096,7 +1171,7 @@
             "type": "string"
           },
           "五行": {
-            "$ref": "#/$defs/__schema11"
+            "$ref": "#/$defs/__schema12"
           },
           "标签": {
             "default": [],
@@ -1125,7 +1200,7 @@
         }
       }
     },
-    "__schema15": {
+    "__schema16": {
       "default": {},
       "type": "object",
       "propertyNames": {
@@ -1154,7 +1229,7 @@
             "type": "string"
           },
           "五行": {
-            "$ref": "#/$defs/__schema11"
+            "$ref": "#/$defs/__schema12"
           },
           "标签": {
             "default": [],
@@ -1183,17 +1258,17 @@
         }
       }
     },
-    "__schema16": {
+    "__schema17": {
       "default": {},
       "type": "object",
       "propertyNames": {
         "type": "string"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema17"
+        "$ref": "#/$defs/__schema18"
       }
     },
-    "__schema17": {
+    "__schema18": {
       "type": "object",
       "properties": {
         "使用中": {
@@ -1209,7 +1284,7 @@
           "type": "string"
         },
         "五行": {
-          "$ref": "#/$defs/__schema11"
+          "$ref": "#/$defs/__schema12"
         },
         "标签": {
           "default": [],
@@ -1236,12 +1311,12 @@
             "type": "string"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/__schema18"
+            "$ref": "#/$defs/__schema19"
           }
         }
       }
     },
-    "__schema18": {
+    "__schema19": {
       "type": "object",
       "properties": {
         "攻击力": {
@@ -1262,47 +1337,7 @@
         }
       }
     },
-    "__schema19": {
-      "default": {},
-      "type": "object",
-      "propertyNames": {
-        "type": "string"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/__schema17"
-      }
-    },
     "__schema20": {
-      "default": true,
-      "type": "boolean"
-    },
-    "__schema21": {
-      "default": "凡",
-      "$ref": "#/$defs/__schema7"
-    },
-    "__schema22": {
-      "default": "炼气初期",
-      "type": "string"
-    },
-    "__schema23": {
-      "$ref": "#/$defs/__schema11"
-    },
-    "__schema24": {
-      "default": [],
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "__schema25": {
-      "default": "",
-      "type": "string"
-    },
-    "__schema26": {
-      "default": 0,
-      "type": "number"
-    },
-    "__schema27": {
       "default": {},
       "type": "object",
       "propertyNames": {
@@ -1312,6 +1347,36 @@
         "$ref": "#/$defs/__schema18"
       }
     },
+    "__schema21": {
+      "default": true,
+      "type": "boolean"
+    },
+    "__schema22": {
+      "default": "凡",
+      "$ref": "#/$defs/__schema7"
+    },
+    "__schema23": {
+      "default": "炼气初期",
+      "type": "string"
+    },
+    "__schema24": {
+      "$ref": "#/$defs/__schema12"
+    },
+    "__schema25": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema26": {
+      "default": "",
+      "type": "string"
+    },
+    "__schema27": {
+      "default": 0,
+      "type": "number"
+    },
     "__schema28": {
       "default": {},
       "type": "object",
@@ -1319,10 +1384,20 @@
         "type": "string"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema9"
+        "$ref": "#/$defs/__schema19"
       }
     },
     "__schema29": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/__schema10"
+      }
+    },
+    "__schema30": {
       "default": -50,
       "type": "number"
     }

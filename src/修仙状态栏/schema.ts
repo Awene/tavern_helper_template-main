@@ -119,6 +119,12 @@ const SpiritualRootRankEnum = z.enum(['无灵根', '未检测', '单灵根', '�
 // ===== 寿元 Schema =====
 const LifespanSchema = z
   .object({
+    生日: z.coerce.number().int().optional(),
+    冥族停龄: z.preprocess(
+      value => value == null ? undefined : typeof value === 'string'
+        ? /^(true|1|是|有|开启|启用|在场|已使用)$/i.test(value.trim()) : Boolean(value),
+      z.boolean().optional(),
+    ),
     年龄: z.coerce
       .number()
       .transform(n => clamp(n, 0, Infinity))
@@ -170,6 +176,7 @@ const PhysiqueSchema = z
 // ===== 修炼进度 Schema =====
 const CultivationProgressSchema = z
   .object({
+    上次突破时间点: z.coerce.number().int().nullable().prefault(null),
     境界: z.string().transform(normalizeCultivationRealm).prefault('凡人'),
     当前进度: z.coerce
       .number()
@@ -811,9 +818,9 @@ const FixedAssetsSchema = z
   .prefault({});
 
 // ===== 任务 Schema =====
-// 条目保存未结束任务，已完成任务仅保留名称。
+// 历练按名称保存委托和剧情。
 const TaskSchema = z.object({
-  状态: z.enum(['进行中', '待结算']).prefault('进行中'),
+  状态: z.enum(['进行中', '待结算', '待平息', '待抉择']).prefault('进行中'),
   委托方: looseString('未知').prefault('未知'),
   难度: looseString('未定').prefault('未定'),
   目标: looseString('').prefault(''),
@@ -821,13 +828,21 @@ const TaskSchema = z.object({
   奖励: looseString('无').prefault('无'),
   交付: looseString('无').prefault('无'),
   截止时间: AssetTimeSchema,
+  类别: z.enum(['委托', '剧情']).prefault('委托'),
+  紧迫: looseString('').optional(),
+  牵涉: looseString('').optional(),
+  焦点: looseString('').optional(),
+  阶段: looseString('').optional(),
+  分支: looseString('').optional(),
+  推进线索: looseString('').optional(),
+  当前节点: looseString('').optional(),
+  幕次: looseString('').optional(),
+  局势: looseString('').optional(),
+  契机: looseString('').optional(),
+  本幕进行中: z.boolean().optional(),
+  触发时间: AssetTimeSchema.optional(),
 });
-
-const TasksSchema = z.preprocess(normalizeTasks, z.object({
-  聚焦任务: z.string().nullable().prefault(null),
-  已完成任务: z.array(z.string()).prefault([]),
-  条目: z.record(z.string(), TaskSchema).prefault({}),
-})).prefault({});
+const TasksSchema = z.record(z.string(), TaskSchema).prefault({});
 
 // ===== 传闻 Schema =====
 // 旧数组/旧类别兼容；新条目只保留类别、内容、难度。重名加序号，避免覆盖。
@@ -871,7 +886,7 @@ const RumorEntrySchema = z.object({
 // 双下划线字段只供前端与世界书 EJS 读取，AI 不应看见或更新。
 // 全部字段保持可选，以兼容普通开局和早期自定义开局存档。
 const CustomStartMetadataSchema = z
-  .object({
+  .looseObject({
     difficulty: z.string().optional(),
     story: z.string().optional(),
     story_body: z.string().optional(),
@@ -882,7 +897,7 @@ const CustomStartMetadataSchema = z
   .prefault({ flags: [] });
 
 // ===== 主 Schema (扁平化:三大类一级目录拆掉) =====
-export const CultivationStatusSchema = z.preprocess(normalizeCalendarState, z.object({
+export const CultivationStatusSchema = z.preprocess(input => normalizeCalendarState(normalizeTasks(input)), z.looseObject({
   __custom_start__: CustomStartMetadataSchema,
 
   // —— 原 基本信息.* (现升至根级) ——
@@ -899,7 +914,7 @@ export const CultivationStatusSchema = z.preprocess(normalizeCalendarState, z.ob
   技艺: SkillSchema,
   资源池: ResourcePoolSchema,
   固定资产: FixedAssetsSchema,
-  任务: TasksSchema,
+  历练: TasksSchema,
   地点: LocationSchema,
   时间: TimeSchema,
   事件: z
@@ -912,6 +927,9 @@ export const CultivationStatusSchema = z.preprocess(normalizeCalendarState, z.ob
         .prefault(false),
       标题: z.string().prefault(''),
       阶段: z.string().prefault(''),
+      聚焦模式: z.enum(['自动', '手动', '暂停']).catch('自动').prefault('自动'),
+      聚焦任务: z.string().nullable().prefault(null),
+      已完成任务: z.array(z.string()).prefault([]),
       已完成事件: z.preprocess(normalizeStringArray, z.array(z.string())).prefault([]),
       进度: z.record(z.string(), z.unknown()).optional(),
     })
