@@ -6,7 +6,7 @@ export type PlotDefinition = {
  entry: string;
  order: number;
  world?: string;
- regionName?: string;
+ regionName?: string | readonly string[];
  region: PlotCondition;
  authorized?: PlotCondition;
  chapters: PlotChapter[];
@@ -15,7 +15,7 @@ export type PlotDefinition = {
 export type DailyDefinition = { name: string; entry: string };
 export const world = ({ data }: PlotContext) => String(data.地点?.世界 || '凡界').trim();
 export const regionOf = ({ data }: PlotContext) => String(data.地点?.地域 || '').trim();
-export const realm = ({ data }: PlotContext) => String(data.修炼进度?.境界 || '').replace('练气', '炼气');
+export const realm = ({ data }: PlotContext) => String(data.修炼进度?.境界 || '').replace('练气', '炼气').replace('炼虚', '返虚');
 export const rank = (ctx: PlotContext) => Math.max(0, ['凡人','炼气','筑基','金丹','元婴','化神','返虚','合体','大乘','渡劫'].findIndex(n => realm(ctx).includes(n)));
 export const place = ({ data }: PlotContext) => String(data.地点?.具体地点 || '');
 export const identity = ({ data }: PlotContext) => [].concat(data.身份 || []).join(' ');
@@ -66,7 +66,9 @@ export function dispatchPlots(data: any, _action: string, plots: readonly PlotDe
    if (task && index < 0) { diagnostics.push('未知幕次：[' + def.name + ']/' + task.阶段); continue; }
    const active = task?.本幕进行中 === true;
    // 第二层：按「域（地域）」硬隔离（正在进行中的活动幕豁免，未开启或幕间等待严格校验地域）。
-   if (!active && def.regionName && !regionOf(ctx).includes(def.regionName)) continue;
+   const reg = regionOf(ctx);
+   const regionMatched = !def.regionName || (typeof def.regionName === 'string' ? reg.includes(def.regionName) : def.regionName.some(name => reg.includes(name)));
+   if (!active && !regionMatched) continue;
    if (!task && !def.region(ctx)) continue;
    const chapter = def.chapters[active ? index : index + 1];
    if (!chapter) continue;
