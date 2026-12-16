@@ -6,7 +6,7 @@ export type PlotDefinition = {
  entry: string;
  order: number;
  world?: string;
- regionName?: string;
+ regionName?: string | readonly string[];
  region: PlotCondition;
  authorized?: PlotCondition;
  chapters: PlotChapter[];
@@ -67,7 +67,9 @@ export function dispatchPlots(data: any, _action: string, plots: readonly PlotDe
    if (task && index < 0) { diagnostics.push('未知幕次：[' + def.name + ']/' + task.阶段); continue; }
    const active = task?.本幕进行中 === true;
    // 第二层：按「域（地域）」硬隔离（正在进行中的活动幕豁免，未开启或幕间等待严格校验地域）。
-   if (!active && def.regionName && !regionOf(ctx).includes(def.regionName)) continue;
+   const reg = regionOf(ctx);
+   const regionMatched = !def.regionName || (typeof def.regionName === 'string' ? reg.includes(def.regionName) : def.regionName.some(name => reg.includes(name)));
+   if (!active && !regionMatched) continue;
    if (!task && !def.region(ctx)) continue;
    const chapter = def.chapters[active ? index : index + 1];
    if (!chapter) continue;
