@@ -7,7 +7,14 @@ import _ from 'lodash';
 const root = '../Cultivation-Card-Game';
 const read = file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const module = { exports: {} };
-vm.runInNewContext(read('../../../SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js'), { module, exports: module.exports });
+const extension = process.env.ST_EJS_PATH || '../../../SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js';
+if (fs.existsSync(extension)) {
+  vm.runInNewContext(read(extension), { module, exports: module.exports });
+} else {
+  // Standalone CI can supply ejs@3 without the local Tavern installation.
+  module.exports = (await import('ejs')).default;
+  console.log('EJS runtime: npm fallback');
+}
 const compile = text => module.exports.compile(text, { async: true });
 const index = read(root + '/本格修仙.yaml');
 const dispatcher = compile(read(root + '/世界书/事件/[公共]开局剧情调度.ejs'));
@@ -19,15 +26,21 @@ for (const match of index.matchAll(/ {2}- 名称: "(\[(?:事件|兼容|公共)\]
 const entries = [...registered].filter(([name]) => name.startsWith('[事件]开局-'));
 assert.equal(entries.length, 21);
 const available = read('src/自定义开局/config/stories.ts');
-let chapters = 0, reads = [], signal = '';
+let chapters = 0, reads = [], signal = '', hookTitle = '';
 async function run(data, openingRecordOnly = false) {
   reads = [];
-  signal = '';
+  signal = hookTitle = '';
   const ctx = { getMessageVar: (key, options = {}) => _.get({ stat_data: data }, key, options.defaults),
-    getChatMessages: () => [], setLocalVar: (_,value) => { signal = value; },
+    getChatMessages: () => [], setLocalVar(key, value) {
+      if (key === '本轮触发日常') signal = value;
+      if (key === '本轮剧情引子') hookTitle = value;
+    },
     async getwi(name, args) { reads.push(name); return registered.get(name).render({ ...ctx, ...args }); } };
   const text = (await dispatcher({ ...ctx, openingRecordOnly })).trim();
   assert.ok(reads.filter(n => n.startsWith('[事件]开局-')).length <= 1);
+  assert.ok(reads.filter(n => registered.get(n).source.includes('openingChapter')).length <= 1);
+  assert.ok((text.match(/【机缘引子：/g) || []).length <= 1);
+  assert.ok((text.match(/\[日常互动：/g) || []).length <= 1);
   return text;
 }
 for (const [entry, { source }] of entries) {
@@ -112,8 +125,8 @@ const { createRequire } = await import('node:module');
 const require = createRequire(import.meta.url);
 const { bundleScheduling } = await import('./plot_bundle.mjs');
 const runtime = vm.runInNewContext(bundleScheduling() + 'plotRuntime');
-assert.equal(runtime.registeredPlots.length, 62);
-assert.equal(runtime.registeredDaily.length, 14);
+assert.equal(runtime.registeredPlots.length, 119);
+assert.equal(runtime.registeredDaily.length, 27);
 const cardScript = read(root + '/脚本/变量结构.js').replace(/^import .*;\n/, '').replace('export const Schema', 'const Schema');
 const metadata = {};
 const ctx = vm.createContext({ z:require('zod').z, _, YAML:require('yaml'), console, $(){}, window:{ SillyTavern:{ getContext:()=>({chatMetadata:{ variables:metadata }}) } } });
@@ -124,7 +137,8 @@ const storyData = () => ({ 地点:{ 世界:'凡界',地域:'中原',具体地点
 let regionalChapters = 0;
 for (const def of runtime.registeredPlots.filter(p => !p.entry.includes('开局-'))) {
   const d = storyData();
-  d.地点.地域 = def.regionName || '南疆';
+  d.地点.世界 = def.world || '凡界';
+  d.地点.地域 = Array.isArray(def.regionName) ? def.regionName[0] : def.regionName || '南疆';
   d.身份 = ['五毒教长老'];
   assert.deepEqual(Array.from(phaseMap[def.name]), Array.from(def.chapters, ch=>ch.name), def.name);
   for (const ch of def.chapters) {
@@ -153,7 +167,14 @@ for (const daily of runtime.registeredDaily) {
   metadata.本轮触发日常 = signal;
   settle({stat_data:d},{stat_data:old});
   assert.ok(d.事件.已完成事件.includes(name) && !d.事件.进度[daily.name]);
+  assert.ok(!metadata.本轮触发日常);
+  // 重放同一结束信号，已兑现的物品、灵石与归档都不能再次变化。
+  d.灵石 = { 下品: 17 };
+  d.物品 = { 验收物品: { 数量: 1 } };
+  const settled = JSON.stringify(d);
+  metadata.本轮触发日常 = signal;
   settle({stat_data:d},{stat_data:old});
+  assert.equal(JSON.stringify(d), settled, daily.name);
   assert.equal(d.事件.已完成事件.filter(n=>n===name).length,1);
 }
 const oldDream = storyData();
@@ -172,7 +193,7 @@ await run(dailyStart); assert.ok(signal);
 const started = JSON.parse(signal); metadata.本轮触发日常=signal;
 settle({stat_data:dailyStart},{stat_data:structuredClone(dailyStart)});
 assert.equal(dailyStart.事件.进度[started.集合].名称,started.名称);
-console.log('PASS: ' + regionalChapters + ' regional chapter renders, 14 daily collections, legacy dream, pause and single settlement');
+console.log('PASS: ' + regionalChapters + ' regional chapter renders, 27 daily collections, legacy dream, pause and single settlement');
 
 const ts = require('typescript');
 function loadPanelModule(file, dependencies) {
@@ -243,3 +264,146 @@ settle(pendingB, {stat_data:storyData()});
 assert.equal(pendingB.stat_data.事件.进度.五毒教日常.名称, '五毒分部');
 assert.ok(!metadata.本轮触发日常);
 console.log('PASS: update started in another chat cannot consume the active chat daily signal');
+
+// 两个日常集合同时有资格时，仍只演出一个。已待回应的小事跨区优先于新地区开场。
+const snow = storyData();
+Object.assign(snow.地点, { 地域:'西域', 具体地点:'无垠雪山' });
+snow.修炼进度.境界 = '炼气期';
+snow.身份 = ['天玄剑宗弟子'];
+snow.事件.聚焦模式 = '暂停';
+const snowText = await run(snow);
+assert.deepEqual(JSON.parse(signal), { 集合:'天玄剑宗日常', 名称:'晨练纠腕', 阶段:'start' });
+assert.ok(snowText.includes('晨练纠腕') && !snowText.includes('雪麓择冰莲'));
+snow.事件.进度 = { 雪山玉女沙海见闻:{名称:'雪麓择冰莲',状态:'待回应'} };
+for (const location of ['西域','中原']) {
+  if (location === '中原') snow.地点 = storyData().地点;
+  const finish = await run(snow);
+  assert.deepEqual(JSON.parse(signal), { 集合:'雪山玉女沙海见闻', 名称:'雪麓择冰莲', 阶段:'end' });
+  assert.ok(!finish.includes('晨练纠腕') && finish.includes('雪麓择冰莲'));
+}
+console.log('PASS: competing daily collections and cross-region pending priority');
+
+// 真实组合渲染：只有聚焦线可读取整幕。未选中的线即使正文最后被过滤，也不应发生 getwi。
+const plots = new Map(runtime.registeredPlots.map(p => [p.name, p.entry]));
+const chaptersRead = () => reads.filter(entry => [...plots.values()].includes(entry));
+const spirit = storyData();
+const spiritTitle = '璇玑百炉问天工';
+Object.assign(spirit.地点, { 世界:'灵界', 地域:'星坠大陆', 具体地点:'万机斗场' });
+spirit.修炼进度.境界 = '化神初期';
+assert.ok((await run(spirit)).includes(runtime.plotHooks[spiritTitle]));
+assert.deepEqual(chaptersRead(), []);
+assert.equal(hookTitle, spiritTitle);
+metadata.本轮剧情引子 = hookTitle;
+const unseen = structuredClone(spirit);
+spirit.事件.已发现剧情 = [spiritTitle];
+settle({stat_data:spirit}, {stat_data:unseen});
+controls.selectPlot(spirit, spiritTitle);
+assert.ok((await run(spirit)).includes('第一幕'));
+assert.deepEqual(chaptersRead(), [plots.get(spiritTitle)]);
+spirit.地点.世界 = '凡界';
+await run(spirit);
+assert.deepEqual(chaptersRead(), [], '跨界后不读取灵界正文');
+const marsh = storyData();
+Object.assign(marsh.地点, { 地域:'南疆', 具体地点:'云梦泽' });
+marsh.修炼进度.境界 = '化神初期';
+const a = '桃源一梦换浮生', b = '沉郢九歌抢残简', c = '女娲止水镇鸿蒙';
+const before = structuredClone(marsh);
+const free = await run(marsh);
+assert.deepEqual(chaptersRead(), []);
+assert.equal(hookTitle, a);
+assert.ok(free.includes('【机缘引子：' + a + '】'));
+const recorder = await run(marsh, true);
+assert.deepEqual(chaptersRead(), []);
+assert.equal(hookTitle, a);
+assert.ok(recorder.includes('/事件/已发现剧情/-') && recorder.includes(a) && !recorder.includes('<event>'));
+assert.deepEqual(marsh, before, '渲染引子不代替实际发现');
+controls.selectPlot(marsh, a);
+assert.equal(marsh.事件.标题, '', '未发现不能手动选择');
+const learned = structuredClone(marsh);
+assert.equal(JSON.parse(signal).名称, '木兽试骨');
+metadata.本轮触发日常 = signal;
+metadata.本轮剧情引子 = hookTitle;
+learned.事件.已发现剧情 = [a,b];
+settle({stat_data:learned}, {stat_data:before});
+assert.equal(learned.事件.进度.翠玉千形山城见闻.名称, '木兽试骨');
+assert.deepEqual(Array.from(learned.事件.已发现剧情), [a], '只登记当轮实际引子');
+assert.deepEqual(learned.历练, {});
+assert.equal(learned.事件.标题, '');
+marsh.事件.已发现剧情 = learned.事件.已发现剧情;
+await run(marsh);
+assert.equal(hookTitle, b);
+assert.deepEqual(chaptersRead(), []);
+marsh.事件.标题 = a;
+marsh.事件.开启 = false;
+await run(marsh);
+assert.deepEqual(chaptersRead(), [plots.get(a)], '自由模式明确参与');
+marsh.历练[a] = { 类别:'剧情', 阶段:'第一幕', 本幕进行中:true };
+marsh.事件.开启 = true;
+const focused = await run(marsh);
+assert.equal(JSON.parse(signal).名称, '木兽试骨', '聚焦整幕仍可并行演出当地小事');
+assert.deepEqual(chaptersRead(), [plots.get(a)]);
+assert.equal(hookTitle, b);
+assert.ok(focused.includes('【机缘引子：' + b + '】'));
+const alreadyActive = structuredClone(marsh);
+metadata.本轮剧情引子 = hookTitle;
+marsh.事件.已发现剧情.push(b);
+settle({stat_data:marsh}, {stat_data:alreadyActive});
+assert.equal(marsh.事件.标题, a, '发现不抢占正在进行的整幕');
+assert.deepEqual(Array.from(marsh.事件.已发现剧情), [b]);
+controls.selectPlot(marsh, b);
+assert.equal(marsh.事件.标题, b);
+assert.equal(marsh.事件.开启, false);
+assert.equal(marsh.历练[b], undefined);
+const nextPlot = await run(marsh);
+assert.ok(nextPlot.includes('第一幕'));
+assert.deepEqual(chaptersRead(), [plots.get(b)]);
+assert.equal(hookTitle, c, '手动聚焦仍可发现其他线');
+marsh.历练[b] = { 类别:'剧情', 阶段:'第一幕', 本幕进行中:false };
+controls.selectPlot(marsh, b);
+assert.ok((await run(marsh)).includes('第二幕'));
+assert.deepEqual(chaptersRead(), [plots.get(b)]);
+marsh.修炼进度.境界 = '筑基初期';
+await run(marsh);
+assert.deepEqual(chaptersRead(), [], '手动等待不能回退到另一个活动幕');
+assert.equal(hookTitle, '');
+marsh.修炼进度.境界 = '化神初期';
+marsh.历练[b] = { 类别:'剧情', 阶段:'第二幕', 本幕进行中:true };
+for (const selected of [a,b]) {
+  controls.selectPlot(marsh, selected);
+  await run(marsh);
+  assert.deepEqual(chaptersRead(), [plots.get(selected)]);
+  assert.equal(hookTitle, c);
+  assert.ok(marsh.历练[a].本幕进行中 && marsh.历练[b].本幕进行中);
+}
+marsh.事件.已完成事件.push(c);
+await run(marsh);
+assert.equal(hookTitle, '');
+marsh.事件.已完成事件 = [];
+controls.setPlotMode(marsh, '暂停');
+await run(marsh);
+assert.deepEqual(chaptersRead(), []);
+assert.equal(hookTitle, '');
+console.log('PASS: 云梦泽 discovery, manual first chapter, switching, gating and pause. Rendered chars incl. daily:', { free:free.length, focused:focused.length });
+
+// 门派资格不是专属开局。选择只改聚焦，运行时还需核对身份、地点和境界。
+const dream = storyData();
+const dreamTitle = '五毒教梦茧';
+dream.事件.已发现剧情 = [dreamTitle, dreamTitle, name, '未知剧情'];
+assert.deepEqual(controls.selectablePlotNames(dream), [dreamTitle]);
+controls.selectPlot(dream, dreamTitle);
+assert.equal(dream.事件.标题, dreamTitle);
+assert.equal(dream.事件.阶段, '');
+assert.equal(dream.事件.开启, false);
+assert.deepEqual(dream.历练, {});
+Object.assign(dream.地点, { 地域:'南疆', 具体地点:'五毒教' });
+dream.修炼进度.境界 = '炼气后期';
+await run(dream);
+assert.deepEqual(chaptersRead(), []);
+dream.身份 = ['五毒教弟子'];
+await run(dream);
+assert.deepEqual(chaptersRead(), [plots.get(dreamTitle)]);
+dream.事件.已完成事件 = ['梦茧'];
+assert.deepEqual(controls.selectablePlotNames(dream), []);
+await run(dream);
+assert.deepEqual(chaptersRead(), []);
+console.log('PASS: sect eligibility, discovered-only selection and legacy completion alias');

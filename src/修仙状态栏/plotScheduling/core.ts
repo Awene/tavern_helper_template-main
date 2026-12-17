@@ -1,3 +1,5 @@
+import { plotHooks } from './hooks';
+export { plotHooks };
 export type PlotContext = Readonly<{ data: any }>;
 export type PlotCondition = (ctx: PlotContext) => boolean;
 export type PlotChapter = { name: string; condition: string; gate: PlotCondition };
@@ -50,14 +52,16 @@ export function dispatchPlots(data: any, _action: string, plots: readonly PlotDe
  const diagnostics: string[] = [];
  const result: { title: string; phase: string; active: boolean; eligible: boolean; condition: string; order: number }[] = [];
  const event = data.事件 || {}, tasks = data.历练 || {}, ctx = { data };
- if (event.聚焦模式 === '暂停') return { title: '', candidates: result, diagnostics };
+ const known = new Set<string>(Array.isArray(event.已发现剧情) ? event.已发现剧情 : []);
+ const available: typeof result = [];
+ let discovery: { title: string; hook: string } | null = null;
+ if (event.聚焦模式 === '暂停') return { title: '', candidates: result, discovery, diagnostics };
  const issues = validatePlotRegistry(plots, entries, false);
  diagnostics.push(...issues);
  for (const def of plots) {
   if (issues.some(x => x.includes('[' + def.name + ']'))) continue;
   try {
    // 第一层：强制按「界（世界）」硬隔离，跨界后彻底静默，杜绝同名地点串台。
-   if (event.聚焦模式 === '手动' && event.标题 && def.name !== event.标题) continue;
    if (def.world && world(ctx) !== def.world) continue;
    if (event.已完成事件?.includes(def.name) || def.completedAliases?.some(n => event.已完成事件?.includes(n))) continue;
    if (def.authorized && !def.authorized(ctx)) continue;
@@ -77,19 +81,39 @@ export function dispatchPlots(data: any, _action: string, plots: readonly PlotDe
    const eligible = active || chapter.gate(ctx);
    // 第三层：未达标剧情静默零注入，不向 AI 暴露等待条件以节省上下文开销。
    if (!eligible) continue;
-   result.push({ title: def.name, phase: chapter.name, active, eligible, condition: chapter.condition, order: def.order });
+   const candidate = { title: def.name, phase: chapter.name, active, eligible, condition: chapter.condition, order: def.order };
+   if (!task && !def.entry.startsWith('[事件]开局-')) {
+    // 未发现时仅提供引子。已发现但未选择时，不取回正文。
+    if (!known.has(def.name)) { available.push(candidate); continue; }
+    if (event.标题 !== def.name) continue;
+   }
+   result.push(candidate);
   } catch (error) { diagnostics.push('条件异常：[' + def.name + '] ' + String(error)); }
  }
- result.sort((a,b) => a.order-b.order || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
- const current = result.find(c => c.active && c.title === event.标题) || result.find(c => c.active);
- // Current chapter has exclusive narrative scope; no automatic selection of unopened chapters.
- const candidates = current ? [current] : result;
- return { title: current?.title || '', candidates, diagnostics };
+ const priority = (a: typeof result[number], b: typeof result[number]) =>
+  a.order - b.order || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+ const next = available.sort(priority)[0];
+ if (next) {
+  const hook = plotHooks[next.title];
+  if (hook) discovery = { title: next.title, hook };
+  else diagnostics.push('缺少剧情引子：[' + next.title + ']');
+ }
+ result.sort(priority);
+ // 明确的指针保留等待权。未达门槛时不能回退到另一条活动线。
+ const openings = new Set(plots.filter(p => p.entry.startsWith('[事件]开局-')).map(p => p.name));
+ const current = event.标题 ? result.find(c => c.title === event.标题)
+  : result.find(c => c.active) ?? result.find(c => openings.has(c.title)) ?? result[0];
+ return { title: current?.title || '', candidates: current ? [current] : [], discovery, diagnostics };
 }
 export function validatePlotRegistry(plots: readonly PlotDefinition[], entries?: readonly string[], strict = true): string[] {
  const issues: string[] = [];
+ const names = new Map<string, number>(), keys = new Map<string, number>();
  for (const p of plots) {
-  if (!p.name || !p.entry || !Number.isFinite(p.order) || (entries && !entries.includes(p.entry)) || plots.filter(x=>x.name===p.name || x.entry===p.entry).length!==1) issues.push('无效或重复注册：['+p.name+']');
+  names.set(p.name, (names.get(p.name) ?? 0) + 1);
+  keys.set(p.entry, (keys.get(p.entry) ?? 0) + 1);
+ }
+ for (const p of plots) {
+  if (!p.name || !p.entry || !Number.isFinite(p.order) || (entries && !entries.includes(p.entry)) || names.get(p.name)!==1 || keys.get(p.entry)!==1) issues.push('无效或重复注册：['+p.name+']');
   if (!p.chapters.length || new Set(p.chapters.map(c=>c.name)).size!==p.chapters.length || p.chapters.some(c=>!c.name || !c.condition || typeof c.gate!=='function')) issues.push('无效幕次：['+p.name+']');
  }
  if (strict && issues.length) throw Error(issues.join('\n'));

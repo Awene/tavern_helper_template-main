@@ -18,9 +18,9 @@
         <strong>{{ selected.name }}</strong
         ><span>{{ expanded ? '收起 ▴' : '展开 ▾' }}</span>
       </button>
-      <button v-if="current" type="button" @click="viewStory">查看</button>
+      <button v-if="current?.hasRecord" type="button" @click="viewStory">查看</button>
     </div>
-    <div v-if="current" class="xy-focus-node">
+    <div v-if="current?.hasRecord" class="xy-focus-node">
       <div>
         <small>当前节点</small><strong>{{ nodeLabel }}</strong>
       </div>
@@ -115,18 +115,18 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, onMounted, onBeforeUnmount } from 'vue';
 import { state } from '../composables';
-import { registeredPlots } from '../plotScheduling/registry';
 import { useDataStore } from '../store';
-import { selectPlot, setPlotMode } from '../plotControls';
+import { selectablePlotNames, selectPlot, setPlotMode } from '../plotControls';
 import { ancestorName, ancestorNodes, nextPlotNodes, advancePlotNode } from '../plotNodes';
 import { useVisibleFrame } from '../../shared/visible-frame';
 const store = useDataStore();
 const expanded = ref(false);
 const root = ref<HTMLElement>();
 const stories = computed(() =>
-  Object.entries(store.data.历练)
-    .filter(([name, task]) => task.类别 === '剧情' && registeredPlots.some(p => p.name === name) && !store.data.事件.已完成事件.includes(name))
-    .map(([name, task]) => ({ ...task, 阶段: task.阶段 || task.幕次, name })),
+  selectablePlotNames(store.data).map(name => {
+    const task = store.data.历练[name];
+    return { ...task, 阶段: task?.阶段 || task?.幕次, name, hasRecord: Boolean(task) };
+  }),
 );
 const selection = computed(() =>
   store.data.事件.聚焦模式 === '暂停'
@@ -142,7 +142,15 @@ const selection = computed(() =>
 const choices = computed(() => [
   { value: 'auto', name: ['梦茧', '残简之秘'].includes(store.data.事件.标题) ? store.data.事件.标题 : '自由模式', hint: '随当前行动探索，承接正在进行的剧情。' },
   { value: 'none', name: '无剧情模式', hint: '暂停长线剧情并保留进度。地区日常、修炼与委托照常。' },
-  ...stories.value.filter(() => !['梦茧', '残简之秘'].includes(store.data.事件.标题)).map(s => ({ value: s.name, name: s.name, hint: s.推进线索 || '可查看剧情记录，继续探索' })),
+  ...stories.value
+    .filter(() => !['梦茧', '残简之秘'].includes(store.data.事件.标题))
+    .map(s => ({
+      value: s.name,
+      name: s.name,
+      hint: s.hasRecord
+        ? s.推进线索 || '可查看剧情记录，继续探索'
+        : '已发现 · 尚未开幕。聚焦后，待地点、境界和行动符合条件再开启。',
+    })),
 ]);
 const selected = computed(() => choices.value.find(c => c.value === selection.value)!);
 const current = computed(() => stories.value.find(s => s.name === selection.value));
@@ -178,7 +186,7 @@ const pending = ref<{
 const targets = computed(() => nextPlotNodes(pending.value?.from || ''));
 const targetId = computed(() => (targets.value.length === 1 ? targets.value[0].id : pending.value?.to || ''));
 async function openAdvance() {
-  if (!current.value || sending.value) return;
+  if (!current.value?.hasRecord || !supportedNodes.value.length || sending.value) return;
   const task = current.value;
   pending.value = {
     name: task.name,

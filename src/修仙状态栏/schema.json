@@ -360,6 +360,13 @@
             "type": "string"
           }
         },
+        "已发现剧情": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "进度": {
           "type": "object",
           "propertyNames": {

@@ -931,6 +931,7 @@ export const CultivationStatusSchema = z.preprocess(input => normalizeCalendarSt
       聚焦任务: z.string().nullable().prefault(null),
       已完成任务: z.array(z.string()).prefault([]),
       已完成事件: z.preprocess(normalizeStringArray, z.array(z.string())).prefault([]),
+      已发现剧情: z.preprocess(normalizeStringArray, z.array(z.string())).prefault([]),
       进度: z.record(z.string(), z.unknown()).optional(),
     })
     .prefault({}),
