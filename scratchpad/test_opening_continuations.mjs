@@ -27,10 +27,11 @@ const entries = [...registered].filter(([name]) => name.startsWith('[事件]开�
 assert.equal(entries.length, 21);
 const available = read('src/自定义开局/config/stories.ts');
 let chapters = 0, reads = [], signal = '', hookTitle = '';
-async function run(data, openingRecordOnly = false) {
+async function run(data, openingRecordOnly = false, earthMode = '') {
   reads = [];
   signal = hookTitle = '';
   const ctx = { getMessageVar: (key, options = {}) => _.get({ stat_data: data }, key, options.defaults),
+    getLocalVar: key => key === '本格地球设定' ? earthMode : undefined,
     getChatMessages: () => [], setLocalVar(key, value) {
       if (key === '本轮触发日常') signal = value;
       if (key === '本轮剧情引子') hookTitle = value;
@@ -125,8 +126,13 @@ const { createRequire } = await import('node:module');
 const require = createRequire(import.meta.url);
 const { bundleScheduling } = await import('./plot_bundle.mjs');
 const runtime = vm.runInNewContext(bundleScheduling() + 'plotRuntime');
-assert.equal(runtime.registeredPlots.length, 119);
-assert.equal(runtime.registeredDaily.length, 27);
+const earthPlots = runtime.registeredPlots.filter(p => p.world === '地球');
+const earthDaily = runtime.registeredDaily.filter(p => p.world === '地球');
+assert.equal(earthPlots.length, 44);
+assert.equal(earthDaily.length, 11);
+assert.equal(runtime.registeredPlots.length - earthPlots.length, 119);
+assert.equal(runtime.registeredDaily.length - earthDaily.length, 27);
+assert.equal(Object.keys(runtime.plotHooks).length, 99 + earthPlots.length);
 const cardScript = read(root + '/脚本/变量结构.js').replace(/^import .*;\n/, '').replace('export const Schema', 'const Schema');
 const metadata = {};
 const ctx = vm.createContext({ z:require('zod').z, _, YAML:require('yaml'), console, $(){}, window:{ SillyTavern:{ getContext:()=>({chatMetadata:{ variables:metadata }}) } } });
@@ -148,6 +154,11 @@ for (const def of runtime.registeredPlots.filter(p => !p.entry.includes('开局-
     assert.ok(reads.includes(def.entry) && output.includes('<event>'), def.name+ch.name);
     const notes = await run(d,true);
     assert.ok(notes.includes(def.name) && !notes.includes('<event>'), def.entry);
+    if (def.world === '地球') {
+      const ids = text => text.match(/^\[DQ-[A-Z]+-\d+-\d+\]/gm) || [];
+      assert.ok(ids(output).length);
+      assert.deepEqual(ids(notes), ids(output), def.name + ch.name);
+    }
     regionalChapters++;
   }
   d.事件.已完成事件 = [def.completedAliases?.[0] || def.name];
@@ -193,7 +204,7 @@ await run(dailyStart); assert.ok(signal);
 const started = JSON.parse(signal); metadata.本轮触发日常=signal;
 settle({stat_data:dailyStart},{stat_data:structuredClone(dailyStart)});
 assert.equal(dailyStart.事件.进度[started.集合].名称,started.名称);
-console.log('PASS: ' + regionalChapters + ' regional chapter renders, 27 daily collections, legacy dream, pause and single settlement');
+console.log('PASS: ' + regionalChapters + ' regional chapter renders, ' + runtime.registeredDaily.length + ' daily collections, legacy dream, pause and single settlement');
 
 const ts = require('typescript');
 function loadPanelModule(file, dependencies) {
@@ -407,3 +418,87 @@ assert.deepEqual(controls.selectablePlotNames(dream), []);
 await run(dream);
 assert.deepEqual(chaptersRead(), []);
 console.log('PASS: sect eligibility, discovered-only selection and legacy completion alias');
+
+// 地球使用真实索引与入口，记录渲染字符数，不估算请求 token。
+{
+  const sample = (地域, 具体地点, 境界 = '练气中期') => ({
+    ...storyData(), 地点: { 世界:'地球', 地域, 具体地点 }, 修炼进度: { 境界 },
+  });
+  const d = sample('中国', '北京');
+  const [first, second] = ['京华阵理辨真源', '居庸叠关镇风令'];
+  const chars = { idle: (await run(sample('中国','无人山道'))).length };
+  assert.equal(chars.idle, 0);
+  chars.discovery = (await run(sample('中国','居庸关'))).length;
+  assert.equal(hookTitle, second);
+  assert.deepEqual(chaptersRead(), []);
+  assert.ok(!signal);
+  await run(d);
+  assert.equal(hookTitle, first);
+  assert.deepEqual(chaptersRead(), []);
+  assert.equal(JSON.parse(signal).阶段, 'start');
+  assert.deepEqual(controls.selectablePlotNames(d), []);
+  d.事件.已发现剧情 = [first];
+  controls.selectPlot(d, first);
+  for (const mode of ['传统地球','无灵气']) {
+    for (const recorder of [false,true]) {
+      assert.equal(await run(d,recorder,mode), '');
+      assert.ok(!signal && !hookTitle);
+      assert.deepEqual(chaptersRead(), []);
+    }
+  }
+  const together = await run(d);
+  chars.parallel = together.length;
+  assert.equal(hookTitle, second);
+  assert.ok(signal && together.includes('[DQ-CN-002-01]'));
+  assert.deepEqual(chaptersRead(), [plots.get(first)]);
+  d.历练[first] = { 类别:'剧情', 阶段:'第一幕', 本幕进行中:true };
+  d.事件.已发现剧情.push(second);
+  controls.selectPlot(d, second);
+  await run(d);
+  assert.deepEqual(chaptersRead(), [plots.get(second)]);
+  d.历练[second] = { 类别:'剧情', 阶段:'第一幕', 本幕进行中:false };
+  await run(d);
+  assert.deepEqual(chaptersRead(), []);
+  d.修炼进度.境界 = '筑基初期';
+  assert.ok((await run(d)).includes('当前允许了解的幕次：第二幕'));
+  controls.selectPlot(d, first);
+  assert.ok((await run(d)).includes('[DQ-CN-002-01]'));
+  assert.ok(d.历练[first].本幕进行中);
+  const solo = sample('中国','居庸关');
+  solo.历练[second] = { 类别:'剧情', 幕次:'第一幕', 本幕进行中:true };
+  chars.focus = (await run(solo)).length;
+  assert.deepEqual(chaptersRead(), [plots.get(second)]);
+  assert.ok(!signal && !hookTitle);
+  controls.setPlotMode(d,'暂停');
+  await run(d);
+  assert.ok(signal && !hookTitle);
+  assert.deepEqual(chaptersRead(), []);
+  const pending = JSON.parse(signal);
+  d.事件.进度 = { [pending.集合]: { 名称:pending.名称, 状态:'待回应' } };
+  d.地点 = { 世界:'冥界', 地域:'中国', 具体地点:'北京' };
+  await run(d);
+  assert.deepEqual(JSON.parse(signal), {...pending, 阶段:'end'});
+  delete d.事件.进度;
+  controls.setPlotMode(d,'自动');
+  await run(d);
+  assert.ok(!signal && !hookTitle);
+  assert.deepEqual(chaptersRead(), []);
+  for (const [area, site, expected] of [
+    ['意大利','罗马','罗马圣钥辩水契'], ['法国','圣米歇尔','圣米歇尔镇潮钟'],
+    ['美国','波士顿','波士顿永约暗契案'], ['英国','伦敦','巨石逆日辩旧契'],
+    ['日本','东京都',''], ['英国','蒙恩大学',''],
+  ]) {
+    await run(sample(area,site));
+    assert.equal(hookTitle, expected, area + site);
+  }
+  for (const level of ['凡人','炼气初期','练气后期','筑基初期','金丹初期','炼虚后期']) {
+    const sea = sample('北太平洋','公海监测平台',level);
+    for (const title of ['公海裂隙截异舟','公海通道初渡凡界','公海联防截暗艇']) {
+      sea.事件.已发现剧情 = [title];
+      controls.selectPlot(sea,title);
+      await run(sea);
+      assert.deepEqual(chaptersRead(), /气|筑基/.test(level) ? [plots.get(title)] : []);
+    }
+  }
+  console.log('PASS: 地球发现、聚焦、日常、跨界和地点别名，渲染字符数', chars);
+}

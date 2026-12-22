@@ -14,6 +14,8 @@ import { nanjiangDaily, nanjiangPlots } from './regions/nanjiang';
 import { xiyuDaily, xiyuPlots } from './regions/xiyu';
 import { zhongyuanDaily, zhongyuanPlots } from './regions/zhongyuan';
 
+import { earthDaily, earthPlots } from './regions/earth';
+
 // 新增地区只在这里汇总，不修改调度核心。
 export const registeredPlots = [
   ...commonPlots,
@@ -30,6 +32,7 @@ export const registeredPlots = [
   ...lingjieTaichuPlots,
   ...lingjieYunluoPlots,
   ...lingjieCommonPlots,
+  ...earthPlots,
 ];
 
 export const registeredDaily = [
@@ -47,6 +50,7 @@ export const registeredDaily = [
   ...lingjieTaichuDaily.map(entry => ({ ...entry, world: '灵界', region: '太初' })),
   ...lingjieYunluoDaily.map(entry => ({ ...entry, world: '灵界', region: ['殒落', '陨落'] })),
   ...lingjieCommonDaily.map(entry => ({ ...entry, world: '灵界', region: '' })),
+  ...earthDaily,
 ];
 
 export function resolvePlotFocus(data: any, action = ''): string {
