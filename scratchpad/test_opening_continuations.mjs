@@ -128,11 +128,15 @@ const { bundleScheduling } = await import('./plot_bundle.mjs');
 const runtime = vm.runInNewContext(bundleScheduling() + 'plotRuntime');
 const earthPlots = runtime.registeredPlots.filter(p => p.world === '地球');
 const earthDaily = runtime.registeredDaily.filter(p => p.world === '地球');
+const underworldPlots = runtime.registeredPlots.filter(p => p.world === '冥界');
+const underworldDaily = runtime.registeredDaily.filter(p => p.world === '冥界');
+assert.equal(underworldPlots.length, 37);
+assert.equal(underworldDaily.length, 8);
 assert.equal(earthPlots.length, 44);
 assert.equal(earthDaily.length, 11);
-assert.equal(runtime.registeredPlots.length - earthPlots.length, 119);
-assert.equal(runtime.registeredDaily.length - earthDaily.length, 27);
-assert.equal(Object.keys(runtime.plotHooks).length, 99 + earthPlots.length);
+assert.equal(runtime.registeredPlots.length - earthPlots.length - underworldPlots.length, 119);
+assert.equal(runtime.registeredDaily.length - earthDaily.length - underworldDaily.length, 27);
+assert.equal(Object.keys(runtime.plotHooks).length, 99 + earthPlots.length + underworldPlots.length);
 const cardScript = read(root + '/脚本/变量结构.js').replace(/^import .*;\n/, '').replace('export const Schema', 'const Schema');
 const metadata = {};
 const ctx = vm.createContext({ z:require('zod').z, _, YAML:require('yaml'), console, $(){}, window:{ SillyTavern:{ getContext:()=>({chatMetadata:{ variables:metadata }}) } } });
@@ -154,8 +158,8 @@ for (const def of runtime.registeredPlots.filter(p => !p.entry.includes('开局-
     assert.ok(reads.includes(def.entry) && output.includes('<event>'), def.name+ch.name);
     const notes = await run(d,true);
     assert.ok(notes.includes(def.name) && !notes.includes('<event>'), def.entry);
-    if (def.world === '地球') {
-      const ids = text => text.match(/^\[DQ-[A-Z]+-\d+-\d+\]/gm) || [];
+    if (def.world === '地球' || def.world === '冥界') {
+      const ids = text => text.match(/^\[(?:DQ|MJ)-[A-Z]+-[A-Z0-9]+-\d+\]/gm) || [];
       assert.ok(ids(output).length);
       assert.deepEqual(ids(notes), ids(output), def.name + ch.name);
     }
@@ -501,4 +505,74 @@ console.log('PASS: sect eligibility, discovered-only selection and legacy comple
     }
   }
   console.log('PASS: 地球发现、聚焦、日常、跨界和地点别名，渲染字符数', chars);
+}
+
+// 冥界跨域通用线、旧档及待回应与地球共用同一入口。
+{
+  const sample = (地域, 具体地点, 境界 = '练气后期') => ({
+    ...storyData(), 地点:{ 世界:'冥界', 地域, 具体地点 }, 修炼进度:{ 境界 },
+  });
+  const d = sample('黄泉驿野','歇灯镇');
+  const first = '黄泉驿路护新灯', second = '失灯岔路校旧碑';
+  const idle = await run(sample('阴都盆地','无名荒坡'));
+  assert.equal(idle, '');
+  const discovery = await run(sample('黄泉驿野','失灯岔路'));
+  assert.equal(hookTitle, second);
+  assert.deepEqual(chaptersRead(), []);
+  assert.ok(!signal);
+  await run(d);
+  assert.equal(hookTitle,first);
+  assert.deepEqual(chaptersRead(), []);
+  assert.equal(JSON.parse(signal).阶段,'start');
+  d.历练[first] = { 类别:'剧情', 阶段:'第一幕', 本幕进行中:true };
+  const parallel = await run(d);
+  assert.equal(hookTitle,second);
+  assert.ok(signal && parallel.includes('[MJ-HQ-DY-01]'));
+  assert.deepEqual(chaptersRead(),[plots.get(first)]);
+  d.事件.已发现剧情 = [second];
+  controls.selectPlot(d,second);
+  await run(d);
+  assert.deepEqual(chaptersRead(),[plots.get(second)]);
+  controls.selectPlot(d,first);
+  await run(d);
+  assert.deepEqual(chaptersRead(),[plots.get(first)]);
+  d.历练[first].本幕进行中 = false;
+  d.历练[second] = { 类别:'剧情', 阶段:'第一幕', 本幕进行中:true };
+  await run(d);
+  assert.deepEqual(chaptersRead(),[]);
+  d.修炼进度.境界 = '金丹初期';
+  assert.ok((await run(d)).includes('当前允许了解的幕次：第二幕'));
+  controls.setPlotMode(d,'暂停');
+  await run(d);
+  assert.deepEqual(chaptersRead(),[]);
+  const pending = JSON.parse(signal);
+  d.事件.进度 = { [pending.集合]:{ 名称:pending.名称, 状态:'待回应' } };
+  d.地点 = { 世界:'地球',地域:'中国',具体地点:'北京' };
+  await run(d);
+  assert.deepEqual(JSON.parse(signal),{ ...pending,阶段:'end' });
+  const solo = sample('黄泉驿野','失灯岔路');
+  // 驿野还有全域引子。模拟其他机缘均已发现、当前线仅有旧档历练。
+  solo.事件.已发现剧情 = underworldPlots.map(p => p.name).filter(n => n !== second);
+  solo.历练[second] = { 类别:'剧情', 幕次:'第一幕', 本幕进行中:true };
+  const focus = await run(solo);
+  assert.ok(!signal && !hookTitle && focus.includes('[MJ-HQ-SD-01]'));
+  solo.地点.世界 = '凡界';
+  await run(solo);
+  assert.ok(!reads.some(key => key.startsWith('[事件]冥界-')));
+  const rescue = sample('南岸诸境','续灯观','元婴初期');
+  const title = '失形游魂求补骨';
+  rescue.事件.已发现剧情 = [title];
+  controls.selectPlot(rescue,title);
+  await run(rescue);
+  assert.deepEqual(chaptersRead(),[]);
+  rescue.历练[title] = { 类别:'剧情',阶段:'第一幕',本幕进行中:false };
+  assert.ok((await run(rescue)).includes('[MJ-TY-04-03]'));
+  for (const level of ['炼虚初期','返虚初期']) {
+    const mirror = sample('远冥边地','断照镜窟',level);
+    mirror.历练.断照镜窟辨伪讯 = { 类别:'剧情',阶段:'第一幕',本幕进行中:false };
+    assert.ok((await run(mirror)).includes('当前允许了解的幕次：第二幕'));
+  }
+  console.log('PASS: 冥界调度与跨界隔离，渲染字符数', {
+    idle:idle.length, discovery:discovery.length, focus:focus.length, parallel:parallel.length,
+  });
 }
